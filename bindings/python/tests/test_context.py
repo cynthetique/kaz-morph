@@ -1,0 +1,59 @@
+import unittest
+
+from kaz_morph import Analyzer, MorphResult
+
+
+FIELDS = (
+    "lemma", "pos", "case", "number", "possession", "tense", "verb_form",
+    "mood", "voice", "person", "negation",
+)
+
+
+def fields(readings):
+    return [tuple(getattr(r, name) for name in FIELDS) for r in readings]
+
+
+class ContextTests(unittest.TestCase):
+    def test_full_lexicon_and_contextual_order(self):
+        analyzer = Analyzer.full()
+        self.assertEqual(Analyzer().analyze("тілші"), [])
+        self.assertEqual(analyzer.analyze("тілші")[0].lemma, "тілші")
+        isolated = analyzer.analyze("алды")
+        self.assertEqual(isolated[0].pos, "Noun")
+        left, following, punctuation = analyzer.analyze_tokens(("жазып", "алды", "."))
+        self.assertEqual(fields(left), fields(analyzer.analyze("жазып")))
+        self.assertEqual(punctuation, [])
+        self.assertIsInstance(following[0], MorphResult)
+        self.assertEqual((following[0].lemma, following[0].tense), ("ал", "PastDefinite"))
+        self.assertCountEqual(fields(following), fields(isolated))
+
+    def test_boundaries_and_participles(self):
+        analyzer = Analyzer.full()
+        self.assertEqual(analyzer.analyze_tokens([]), [])
+        cases = (
+            ["сақталып", "қалған"],
+            ["жазып", ",", "алды"],
+            ["жазып", "xyz", "алды"],
+        )
+        for tokens in cases:
+            with self.subTest(tokens=tokens):
+                self.assertEqual(
+                    [fields(rs) for rs in analyzer.analyze_tokens(tokens)],
+                    [fields(analyzer.analyze(t)) for t in tokens],
+                )
+        readings = Analyzer().analyze_tokens(["оқымаймын"])[0]
+        negative = next(r for r in readings if r.lemma == "оқы")
+        self.assertEqual(
+            (negative.person, negative.number, negative.negation),
+            ("First", "Singular", True),
+        )
+
+    def test_rejects_invalid_tokens(self):
+        analyzer = Analyzer()
+        for value in ("алды", ["алды", 1], None):
+            with self.subTest(value=value), self.assertRaises(TypeError):
+                analyzer.analyze_tokens(value)
+
+
+if __name__ == "__main__":
+    unittest.main()

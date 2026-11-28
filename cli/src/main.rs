@@ -1,28 +1,50 @@
-use kaz_morph::Analyzer;
+use kaz_morph::{Analyzer, MorphAnalysis};
 use std::env;
+use std::io::{self, BufRead};
 
 fn main() {
+    let mut args = env::args().skip(1).peekable();
+    if args.peek().is_some_and(|arg| arg == "--help" || arg == "-h") {
+        println!("Usage: kaz-morph-cli [--tokens] [WORD ...]");
+        println!("  --tokens  Analyze the arguments as one tokenized sentence. Pass punctuation separately.");
+        println!("  With no arguments, read one word per line (one tokenized sentence per line with --tokens).");
+        return;
+    }
+    let contextual = args.next_if(|arg| arg == "--tokens").is_some();
+    let words: Vec<String> = args.collect();
     let analyzer = Analyzer::full();
-    let words: Vec<String> = env::args().skip(1).collect();
 
     if words.is_empty() {
-        use std::io::{self, BufRead};
-        let stdin = io::stdin();
-        for line in stdin.lock().lines() {
+        for line in io::stdin().lock().lines() {
             let line = line.expect("failed to read line");
-            let word = line.trim();
-            if word.is_empty() { continue; }
-            print_word(&analyzer, word);
+            let input = line.trim();
+            if input.is_empty() {
+                continue;
+            }
+            if contextual {
+                let tokens: Vec<_> = input.split_whitespace().collect();
+                print_sentence(&analyzer, &tokens);
+            } else {
+                print_readings(input, &analyzer.analyze(input));
+            }
         }
+    } else if contextual {
+        let tokens: Vec<_> = words.iter().map(String::as_str).collect();
+        print_sentence(&analyzer, &tokens);
     } else {
         for word in &words {
-            print_word(&analyzer, word);
+            print_readings(word, &analyzer.analyze(word));
         }
     }
 }
 
-fn print_word(analyzer: &Analyzer, word: &str) {
-    let results = analyzer.analyze(word);
+fn print_sentence(analyzer: &Analyzer, tokens: &[&str]) {
+    for (word, readings) in tokens.iter().zip(analyzer.analyze_tokens(tokens)) {
+        print_readings(word, &readings);
+    }
+}
+
+fn print_readings(word: &str, results: &[MorphAnalysis]) {
     println!("  {word}");
     println!();
 

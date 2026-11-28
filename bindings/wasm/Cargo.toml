@@ -8,6 +8,7 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
+js-sys = "0.3"
 kaz_morph_core = { package = "kaz-morph", path = "../../core" }
 wasm-bindgen = "0.2"
 serde = { version = "1", features = ["derive"] }
