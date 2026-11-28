@@ -1,3 +1,4 @@
+use kaz_morph_core::MorphAnalysis;
 use pyo3::prelude::*;
 
 /// Python wrapper for MorphAnalysis result.
@@ -28,6 +29,25 @@ struct MorphResult {
     negation: bool,
 }
 
+fn morph_results(readings: Vec<MorphAnalysis>) -> Vec<MorphResult> {
+    readings
+        .into_iter()
+        .map(|r| MorphResult {
+            lemma: r.lemma,
+            pos: format!("{:?}", r.pos),
+            case: r.features.case.map(|c| format!("{c:?}")),
+            number: r.features.number.map(|n| format!("{n:?}")),
+            possession: r.features.possession.map(|p| format!("{p:?}")),
+            tense: r.features.tense.map(|t| format!("{t:?}")),
+            verb_form: r.features.verb_form.map(|f| format!("{f:?}")),
+            mood: r.features.mood.map(|m| format!("{m:?}")),
+            voice: r.features.voice.map(|v| format!("{v:?}")),
+            person: r.features.person.map(|p| format!("{p:?}")),
+            negation: r.features.negation,
+        })
+        .collect()
+}
+
 #[pymethods]
 impl MorphResult {
     fn __repr__(&self) -> String {
@@ -53,24 +73,27 @@ impl Analyzer {
         }
     }
 
+    /// Create an analyzer using the full packaged lexicon.
+    #[staticmethod]
+    fn full() -> Self {
+        Self {
+            inner: kaz_morph_core::Analyzer::full(),
+        }
+    }
+
     /// Analyze a word, returning a list of possible analyses.
     fn analyze(&self, word: &str) -> Vec<MorphResult> {
+        morph_results(self.inner.analyze(word))
+    }
+
+    /// Analyze one tokenized sentence, returning one list of readings per token.
+    /// Pass punctuation as separate tokens. The first reading is preferred in context.
+    fn analyze_tokens(&self, tokens: Vec<String>) -> Vec<Vec<MorphResult>> {
+        let tokens: Vec<_> = tokens.iter().map(String::as_str).collect();
         self.inner
-            .analyze(word)
+            .analyze_tokens(&tokens)
             .into_iter()
-            .map(|r| MorphResult {
-                lemma: r.lemma,
-                pos: format!("{:?}", r.pos),
-                case: r.features.case.map(|c| format!("{c:?}")),
-                number: r.features.number.map(|n| format!("{n:?}")),
-                possession: r.features.possession.map(|p| format!("{p:?}")),
-                tense: r.features.tense.map(|t| format!("{t:?}")),
-                verb_form: r.features.verb_form.map(|f| format!("{f:?}")),
-                mood: r.features.mood.map(|m| format!("{m:?}")),
-                voice: r.features.voice.map(|v| format!("{v:?}")),
-                person: r.features.person.map(|p| format!("{p:?}")),
-                negation: r.features.negation,
-            })
+            .map(morph_results)
             .collect()
     }
 }
