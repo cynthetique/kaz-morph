@@ -1,7 +1,8 @@
 [package]
 name = "kaz-morph-python"
-version = "0.1.0"
-edition = "2021"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
 publish = false
 
 [lib]
@@ -10,5 +11,5 @@ crate-type = ["cdylib"]
 
 [dependencies]
 kaz_morph_core = { package = "kaz-morph", path = "../../core" }
-pyo3 = { version = "0.29", features = ["extension-module"] }
+pyo3 = { version = "0.29", features = ["extension-module", "abi3-py310"] }
 
