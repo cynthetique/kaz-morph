@@ -1,0 +1,13 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>kaz-morph browser package test</title>
+<output id="result">pending</output>
+<script type="module">
+import init, { Analyzer } from './node_modules/kaz-morph-wasm/web/kaz_morph_wasm.js';
+
+await init();
+const analyzer = Analyzer.full();
+const [, readings] = analyzer.analyzeTokens(['жазып', 'алды']);
+document.querySelector('#result').textContent = [readings[0].lemma, readings[0].tense].join(' ');
+analyzer.free();
+</script>

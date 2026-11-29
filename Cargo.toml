@@ -12,7 +12,7 @@ version = "0.1.0"
 edition = "2021"
 rust-version = "1.85"
 license = "MIT"
-repository = "https://github.com/gotthajuice/kaz-morph"
+repository = "https://github.com/cynthetique/kaz-morph"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

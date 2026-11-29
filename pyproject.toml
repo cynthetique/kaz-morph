@@ -1,0 +1,19 @@
+[build-system]
+requires = ["maturin>=1.14,<2"]
+build-backend = "maturin"
+
+[project]
+name = "kaz-morph"
+dynamic = ["version"]
+description = "Rule-based morphological analyzer for Kazakh"
+readme = "README.md"
+requires-python = ">=3.10"
+license-files = ["LICENSE", "core/data/COPYING.apertium", "core/data/SOURCES.md"]
+
+[project.urls]
+Repository = "https://github.com/cynthetique/kaz-morph"
+
+[tool.maturin]
+manifest-path = "bindings/python/Cargo.toml"
+module-name = "kaz_morph"
+sdist-generator = "git"
