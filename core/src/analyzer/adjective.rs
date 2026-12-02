@@ -31,6 +31,7 @@ impl Analyzer {
                                 lemma: e.lemma.clone(),
                                 pos: Pos::Adjective,
                                 features,
+                                derivation: None,
                                 score: 0.5,
                             });
                         }

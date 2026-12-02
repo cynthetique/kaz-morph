@@ -14,6 +14,15 @@ def fields(readings):
 
 
 class ContextTests(unittest.TestCase):
+    def test_agent_noun_exposes_its_base_and_suffix(self):
+        analyzer = Analyzer.full()
+        readings, punctuation = analyzer.analyze_tokens(["жұмысшыға", "."])
+        noun = next(r for r in readings if r.pos == "Noun")
+        self.assertEqual((noun.lemma, noun.case), ("жұмысшы", "Dative"))
+        self.assertEqual((noun.derivation.base, noun.derivation.suffix), ("жұмыс", "шы"))
+        self.assertEqual(punctuation, [])
+        self.assertIsNone(analyzer.analyze("үшін")[0].derivation)
+
     def test_full_lexicon_and_contextual_order(self):
         analyzer = Analyzer.full()
         self.assertEqual(Analyzer().analyze("тілші"), [])

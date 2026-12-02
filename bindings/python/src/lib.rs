@@ -1,6 +1,15 @@
 use kaz_morph_core::MorphAnalysis;
 use pyo3::prelude::*;
 
+#[pyclass(frozen, from_py_object)]
+#[derive(Clone)]
+struct Derivation {
+    #[pyo3(get)]
+    base: String,
+    #[pyo3(get)]
+    suffix: &'static str,
+}
+
 /// Python wrapper for MorphAnalysis result.
 #[pyclass(from_py_object)]
 #[derive(Clone)]
@@ -27,6 +36,8 @@ struct MorphResult {
     person: Option<String>,
     #[pyo3(get)]
     negation: bool,
+    #[pyo3(get)]
+    derivation: Option<Derivation>,
 }
 
 fn morph_results(readings: Vec<MorphAnalysis>) -> Vec<MorphResult> {
@@ -44,6 +55,10 @@ fn morph_results(readings: Vec<MorphAnalysis>) -> Vec<MorphResult> {
             voice: r.features.voice.map(|v| format!("{v:?}")),
             person: r.features.person.map(|p| format!("{p:?}")),
             negation: r.features.negation,
+            derivation: r.derivation.map(|d| Derivation {
+                base: d.base,
+                suffix: d.suffix,
+            }),
         })
         .collect()
 }
@@ -103,5 +118,6 @@ impl Analyzer {
 fn kaz_morph(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<Analyzer>()?;
     m.add_class::<MorphResult>()?;
+    m.add_class::<Derivation>()?;
     Ok(())
 }

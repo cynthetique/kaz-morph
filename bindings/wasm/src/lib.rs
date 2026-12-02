@@ -17,6 +17,7 @@ export interface MorphResult {
     voice: string | undefined;
     person: string | undefined;
     negation: boolean;
+    derivation?: { base: string; suffix: string };
 }
 "#;
 
@@ -33,6 +34,14 @@ struct MorphResult {
     voice: Option<String>,
     person: Option<String>,
     negation: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    derivation: Option<Derivation>,
+}
+
+#[derive(Serialize)]
+struct Derivation {
+    base: String,
+    suffix: &'static str,
 }
 
 fn word_results(readings: Vec<MorphAnalysis>) -> Vec<MorphResult> {
@@ -50,6 +59,10 @@ fn word_results(readings: Vec<MorphAnalysis>) -> Vec<MorphResult> {
             voice: r.features.voice.map(|v| format!("{v:?}")),
             person: r.features.person.map(|p| format!("{p:?}")),
             negation: r.features.negation,
+            derivation: r.derivation.map(|d| Derivation {
+                base: d.base,
+                suffix: d.suffix,
+            }),
         })
         .collect()
 }

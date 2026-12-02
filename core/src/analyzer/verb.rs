@@ -178,6 +178,7 @@ impl Analyzer {
                     lemma: entry.lemma.clone(),
                     pos: Pos::Verb,
                     features: features.clone(),
+                    derivation: None,
                     score: 0.6,
                 });
             }

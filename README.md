@@ -61,16 +61,28 @@ The definite past and conditional share short personal endings. For example, `б
 
 ## Python
 
+Install the Python package from [PyPI](https://pypi.org/project/kaz-morph/).
+
+```sh
+python -m pip install kaz-morph
+```
+
 ```python
 from kaz_morph import Analyzer
 
-a = Analyzer()
+a = Analyzer.full()
 results = a.analyze("жаным")
 print(results[0].lemma)       # жан
 print(results[0].possession)  # P1Sg
 ```
 
 ## WASM (Browser)
+
+Install the JavaScript package from [npm](https://www.npmjs.com/package/kaz-morph-wasm).
+
+```sh
+npm install kaz-morph-wasm
+```
 
 ```javascript
 import init, { Analyzer } from 'kaz-morph-wasm';

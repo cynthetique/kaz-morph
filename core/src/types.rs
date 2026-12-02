@@ -110,5 +110,14 @@ pub struct MorphAnalysis {
     pub lemma: String,
     pub pos: Pos,
     pub features: Features,
+    /// The lexical base and the word-forming suffix of a derived lemma.
+    pub derivation: Option<Derivation>,
     pub score: f32,
+}
+
+/// A word-forming step, e.g. жұмыс + шы in жұмысшыға.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Derivation {
+    pub base: String,
+    pub suffix: &'static str,
 }

@@ -4,6 +4,7 @@ mod present_future;
 mod adjective;
 mod converb;
 mod context;
+mod derivation;
 mod verbal_noun;
 mod suffixes;
 
@@ -60,6 +61,11 @@ impl Analyzer {
                     lemma: e.lemma.clone(),
                     pos: e.pos,
                     features: Features::default(),
+                    derivation: if e.pos == Pos::Noun {
+                        self.agent_derivation(&e.lemma, true)
+                    } else {
+                        None
+                    },
                     score: match e.pos {
                         Pos::Conjunction | Pos::Postposition => self.function_word_score,
                         _ => 1.0,
@@ -85,6 +91,7 @@ impl Analyzer {
                         lemma: e.lemma.clone(),
                         pos: Pos::Adverb,
                         features: Features::default(),
+                        derivation: None,
                         score: 0.9,
                     });
                 }
@@ -98,6 +105,7 @@ impl Analyzer {
                     lemma: form.lemma.to_string(),
                     pos: form.pos,
                     features: form.features,
+                    derivation: None,
                     score: 1.0,
                 });
             }
@@ -111,6 +119,7 @@ impl Analyzer {
                 prior.lemma == candidate.lemma
                     && prior.pos == candidate.pos
                     && prior.features == candidate.features
+                    && prior.derivation == candidate.derivation
             }) {
                 results.remove(i);
             }

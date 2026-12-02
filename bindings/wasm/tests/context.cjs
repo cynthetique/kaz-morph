@@ -2,6 +2,17 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const { Analyzer } = require(process.env.KAZ_MORPH_WASM_PKG || '../pkg');
 
+test('agent nouns retain their lemma and case', (t) => {
+    const analyzer = Analyzer.full();
+    t.after(() => analyzer.free());
+    const [readings] = analyzer.analyzeTokens(['жұмысшыға']);
+    const noun = readings.find(r => r.pos === 'Noun');
+    assert.equal(noun.lemma, 'жұмысшы');
+    assert.equal(noun.case, 'Dative');
+    assert.deepEqual(noun.derivation, { base: 'жұмыс', suffix: 'шы' });
+    assert.equal(Object.hasOwn(analyzer.analyze('үшін')[0], 'derivation'), false);
+});
+
 test('context promotes an existing reading and keeps token positions', (t) => {
     const analyzer = Analyzer.full();
     t.after(() => analyzer.free());
