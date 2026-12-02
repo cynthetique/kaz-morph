@@ -16,6 +16,10 @@ CLASS_TO_POS = {
     "A1": "Adjective", "A2": "Adjective", "A4": "Adjective",
     # Adverbs
     "ADV": "Adverb",
+    "CC": "Conjunction", "CC-SOYED": "Conjunction", "CC-PROTIV": "Conjunction",
+    "CC-RAZDEL": "Conjunction", "CS": "Conjunction",
+    "POST": "Postposition", "POST-NOM": "Postposition", "POST-NOM-GEN": "Postposition",
+    "POST-DAT": "Postposition", "POST-ABL": "Postposition", "POST-INS": "Postposition",
     # Proper nouns (skip for now)
     # "NP": "ProperNoun",
 }
@@ -51,6 +55,12 @@ def parse_lexc(path):
                 continue
 
             pos = CLASS_TO_POS[cont_class]
+            if pos in {"Conjunction", "Postposition"}:
+                # The TSV represents one spelling per lemma.
+                if not lemma.islower() or m.group(2) not in (None, lemma):
+                    continue
+                if "Use/MT" in line or "Err/Orth" in line:
+                    continue
             key = (lemma, pos)
 
             if key not in seen:

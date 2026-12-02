@@ -72,6 +72,7 @@ impl Lexicon {
             "жау",    // враг
             "жер",    // земля
             "жол",    // дорога
+            "жұмыс",  // работа
             "жүрек",  // сердце
             "кітап",  // книга
             "көз",    // глаз
@@ -86,6 +87,7 @@ impl Lexicon {
             "тауық",  // курица
             "үй",    // дом
             "үстел",  // стол
+            "ән",     // песня
         ];
         for stem in nouns {
             lex.insert(stem, Pos::Noun);
@@ -178,6 +180,14 @@ impl Lexicon {
             ("өп", Pos::Verb),
             ("үрік", Pos::Verb),
             ("қап", Pos::Interjection),
+            ("және", Pos::Conjunction),
+            ("бірақ", Pos::Conjunction),
+            ("немесе", Pos::Conjunction),
+            ("үшін", Pos::Postposition),
+            ("соң", Pos::Noun),
+            ("соң", Pos::Postposition),
+            ("мен", Pos::Conjunction),
+            ("мен", Pos::Postposition),
         ] {
             let known = self
                 .lookup(lemma)

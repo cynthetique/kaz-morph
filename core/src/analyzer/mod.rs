@@ -4,6 +4,7 @@ mod present_future;
 mod adjective;
 mod converb;
 mod context;
+mod derivation;
 mod verbal_noun;
 mod suffixes;
 
@@ -14,17 +15,27 @@ use crate::types::*;
 
 pub struct Analyzer {
     lexicon: Lexicon,
+    function_word_score: f32,
 }
 
 impl Analyzer {
     pub fn new() -> Self {
-        Self {
-            lexicon: Lexicon::built_in(),
-        }
+        Self::packaged(Lexicon::built_in())
     }
 
     pub fn with_lexicon(lexicon: Lexicon) -> Self {
-        Self { lexicon }
+        Self {
+            lexicon,
+            function_word_score: 1.0,
+        }
+    }
+
+    fn packaged(lexicon: Lexicon) -> Self {
+        // мен can be a pronoun; себебі can be a possessive noun.
+        Self {
+            lexicon,
+            function_word_score: 0.4,
+        }
     }
 
     pub fn full() -> Self {
@@ -36,7 +47,7 @@ impl Analyzer {
         }
 
         lexicon.add_supplement();
-        Self { lexicon }
+        Self::packaged(lexicon)
     }
 
     pub fn analyze(&self, word: &str) -> Vec<MorphAnalysis> {
@@ -50,7 +61,15 @@ impl Analyzer {
                     lemma: e.lemma.clone(),
                     pos: e.pos,
                     features: Features::default(),
-                    score: 1.0,
+                    derivation: if e.pos == Pos::Noun {
+                        self.agent_derivation(&e.lemma, true)
+                    } else {
+                        None
+                    },
+                    score: match e.pos {
+                        Pos::Conjunction | Pos::Postposition => self.function_word_score,
+                        _ => 1.0,
+                    },
                 });
             }
         }
@@ -72,6 +91,7 @@ impl Analyzer {
                         lemma: e.lemma.clone(),
                         pos: Pos::Adverb,
                         features: Features::default(),
+                        derivation: None,
                         score: 0.9,
                     });
                 }
@@ -85,6 +105,7 @@ impl Analyzer {
                     lemma: form.lemma.to_string(),
                     pos: form.pos,
                     features: form.features,
+                    derivation: None,
                     score: 1.0,
                 });
             }
@@ -98,6 +119,7 @@ impl Analyzer {
                 prior.lemma == candidate.lemma
                     && prior.pos == candidate.pos
                     && prior.features == candidate.features
+                    && prior.derivation == candidate.derivation
             }) {
                 results.remove(i);
             }

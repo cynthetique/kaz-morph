@@ -28,12 +28,18 @@ const VARIANTS: &[(&str, &str)] = &[
 
 impl Analyzer {
     pub(super) fn try_converb(&self, word: &str, results: &mut Vec<MorphAnalysis>) {
-        let Some(before_p) = word.strip_suffix('п') else {
-            return;
-        };
         let features = Features {
             verb_form: Some(VerbForm::Converb),
             ..Features::default()
+        };
+        let Some(before_p) = word.strip_suffix('п') else {
+            let start = results.len();
+            self.try_vowel_converb_stem(word, None, &features, results);
+            // Үйіне also has a possessive dative, and тарта is a postposition.
+            for reading in &mut results[start..] {
+                reading.score = 0.35;
+            }
+            return;
         };
         for &(surface, lemma) in ALTERNATIONS.iter().chain(VARIANTS) {
             if word == surface {
@@ -56,14 +62,14 @@ impl Analyzer {
             }
         }
         // таны-п and тан-ып have different stems but the same surface.
-        if before_p.chars().next_back().is_some_and(vowel_before_p) {
+        if before_p.chars().next_back().is_some_and(converb_vowel) {
             self.try_verb_voice(before_p, false, &features, results);
         }
         let Some(stem) = long_stem else { return };
         let Some(last) = stem.chars().next_back() else {
             return;
         };
-        if vowel_before_p(last) {
+        if converb_vowel(last) {
             return;
         }
         for base in stems_before_vowel(stem) {
@@ -72,9 +78,75 @@ impl Analyzer {
             }
         }
     }
+
+    /// -а/-е/-й occurs both on its own and before present-future agreement.
+    pub(super) fn try_vowel_converb_stem(
+        &self,
+        form: &str,
+        ending_harmony: Option<VowelGroup>,
+        features: &Features,
+        results: &mut Vec<MorphAnalysis>,
+    ) {
+        use VowelGroup::{Back, Front};
+
+        let Some((offset, marker)) = form.char_indices().next_back() else {
+            return;
+        };
+        let marker_harmony = match marker {
+            'а' | 'я' => Some(Back),
+            'е' => Some(Front),
+            'й' | 'и' => None,
+            _ => return,
+        };
+        if marker_harmony
+            .zip(ending_harmony)
+            .is_some_and(|(m, e)| m != e)
+        {
+            return;
+        }
+        let required = marker_harmony.or(ending_harmony);
+        let base = &form[..offset];
+        let Some(last) = base.chars().next_back() else {
+            return;
+        };
+        let mut analyze = |stem: &str, vowel_follows: bool| {
+            if verb_harmony(stem).is_some_and(|h| required.is_none_or(|expected| h == expected)) {
+                self.try_verb_stem(stem, vowel_follows, features, results);
+            }
+        };
+        match marker {
+            'й' if converb_vowel(last) && !matches!(last, 'ы' | 'і') => analyze(base, false),
+            // оқы + й → оқи; бекі + й → беки.
+            'и' => {
+                analyze(&format!("{base}ы"), false);
+                analyze(&format!("{base}і"), false);
+            }
+            'я' => {
+                if last == 'и' {
+                    analyze(base, false); // қи → қия
+                }
+                analyze(&format!("{base}й"), false); // қой → қоя
+            }
+            'а' | 'е' => {
+                if converb_vowel(last) || (marker == 'а' && matches!(last, 'й' | 'и')) {
+                    return;
+                }
+                let after_vowel = base.chars().rev().nth(1).is_some_and(phonology::is_vowel);
+                if !after_vowel || phonology::devoiced_to_voiced(last).is_none() {
+                    analyze(base, after_vowel); // жап → жаба, қырқ → қырқа
+                }
+                match base {
+                    "қорқ" => analyze("қорық", false),
+                    "үрк" => analyze("үрік", false),
+                    _ => {}
+                }
+            }
+            _ => {}
+        }
+    }
 }
 
-fn vowel_before_p(c: char) -> bool {
+fn converb_vowel(c: char) -> bool {
     c == 'я' || (phonology::is_vowel(c) && !matches!(c, 'и' | 'у'))
 }
 

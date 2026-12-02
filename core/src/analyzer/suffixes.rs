@@ -18,6 +18,19 @@ pub(super) fn strip_locative(word: &str) -> Option<&str> {
     LOCATIVE.iter().find_map(|s| strip_nominal_suffix(word, s))
 }
 
+/// Case allomorphs licensed only by a preceding possessive ending.
+pub(super) fn strip_possessed_case(word: &str) -> Option<(&str, Case)> {
+    [
+        ("нда", Case::Locative),
+        ("нде", Case::Locative),
+        ("н", Case::Accusative),
+        ("а", Case::Dative),
+        ("е", Case::Dative),
+    ]
+    .into_iter()
+    .find_map(|(suffix, case)| strip_nominal_suffix(word, suffix).map(|stem| (stem, case)))
+}
+
 pub(super) fn strip_gan(word: &str) -> Option<&str> {
     use phonology::VowelGroup::{Back, Front};
 

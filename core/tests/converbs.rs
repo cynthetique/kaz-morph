@@ -200,3 +200,100 @@ fn rejects_unlicensed_converb_readings() {
         );
     }
 }
+
+#[test]
+fn vowel_converbs_share_stem_spelling_with_the_present_future() {
+    let cases = [
+        ("бара", "бар"),
+        ("келе", "кел"),
+        ("сөйлей", "сөйле"),
+        ("оқи", "оқы"),
+        ("беки", "бекі"),
+        ("жей", "же"),
+        ("қоя", "қой"),
+        ("сүйе", "сүй"),
+        ("қия", "қи"),
+        ("кие", "ки"),
+        ("жуа", "жу"),
+        ("жаба", "жап"),
+        ("қырқа", "қырқ"),
+        ("қорқа", "қорық"),
+        ("үрке", "үрік"),
+    ];
+    let analyzer = verbs(&cases.map(|(_, lemma)| lemma));
+    for (word, lemma) in cases {
+        assert_converb(&analyzer, word, lemma);
+    }
+}
+
+#[test]
+fn vowel_converbs_allow_negation_after_the_voice_marker() {
+    let analyzer = verbs(&["бар", "біл", "сен", "жүз", "айт", "іш", "жап"]);
+    let negative = Features {
+        negation: true,
+        ..converb()
+    };
+    for (word, lemma) in [
+        ("бармай", "бар"),
+        ("білмей", "біл"),
+        ("сенбей", "сен"),
+        ("жүзбей", "жүз"),
+        ("айтпай", "айт"),
+        ("ішпей", "іш"),
+    ] {
+        assert_reading(&analyzer, word, lemma, Pos::Verb, &negative);
+    }
+    assert_reading(
+        &analyzer,
+        "жабылмай",
+        "жап",
+        Pos::Verb,
+        &Features {
+            voice: Some(Voice::Passive),
+            ..negative
+        },
+    );
+}
+
+#[test]
+fn vowel_converbs_check_harmony_and_stop_before_personal_endings() {
+    for (lemma, invalid) in [
+        ("бар", "баре"),
+        ("кел", "кела"),
+        ("оқы", "оқый"),
+        ("сөйле", "сөйлее"),
+        ("қой", "қойа"),
+        ("жап", "жапа"),
+        ("айт", "айтмай"),
+        ("кел", "келмай"),
+        ("бар", "барамын"),
+        ("бар", "бармайды"),
+    ] {
+        let analyzer = verbs(&[lemma]);
+        assert!(
+            !analyzer
+                .analyze(invalid)
+                .iter()
+                .any(|r| r.lemma == lemma && r.features.verb_form == Some(VerbForm::Converb)),
+            "{invalid}"
+        );
+    }
+    assert_converb(&Analyzer::full(), "келе", "кел");
+    assert_converb(&Analyzer::new(), "келе", "кел");
+    assert!(!verbs(&[])
+        .analyze("келе")
+        .iter()
+        .any(|r| r.pos == Pos::Verb));
+}
+
+#[test]
+fn vowel_converbs_preserve_nominal_and_postposition_readings() {
+    let a = Analyzer::full();
+    for (word, first) in [("үйіне", Pos::Noun), ("тарта", Pos::Postposition)] {
+        let readings = a.analyze(word);
+        assert_eq!(readings[0].pos, first);
+        assert!(readings
+            .iter()
+            .any(|r| r.features.verb_form == Some(VerbForm::Converb)));
+    }
+}

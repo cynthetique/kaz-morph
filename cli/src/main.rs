@@ -53,6 +53,9 @@ fn print_readings(word: &str, results: &[MorphAnalysis]) {
     } else {
         for (i, r) in results.iter().enumerate() {
             println!("  {}. lemma: {}  pos: {:?}", i + 1, r.lemma, r.pos);
+            if let Some(d) = &r.derivation {
+                println!("     derivation: {} + {}", d.base, d.suffix);
+            }
             print_features(&r.features);
             println!();
         }
