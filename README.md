@@ -46,7 +46,7 @@ let results = analyzer.analyze("мұғалімдерімізге");
 - **Adverbs**: lexicon lookup
 - **Pronouns**: irregular declension table (мен->маған, сен->саған, ол->оған)
 - **Phonology**: vowel harmony and consonant harmony validation
-- **Lexicon**: 22,610 stems from Apertium-kaz
+- **Lexicon**: 22,698 lemma and part-of-speech pairs from Apertium-kaz, including conjunctions and postpositions
 
 The definite past and conditional share short personal endings. For example, `бардыңыз` and `барсаңыз` both carry polite second-person singular agreement. The first has `tense = PastDefinite` and the second has `mood = Conditional`. The zero ending in `барды` and `барса` leaves person and number unspecified in the API.
 

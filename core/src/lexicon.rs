@@ -178,6 +178,14 @@ impl Lexicon {
             ("өп", Pos::Verb),
             ("үрік", Pos::Verb),
             ("қап", Pos::Interjection),
+            ("және", Pos::Conjunction),
+            ("бірақ", Pos::Conjunction),
+            ("немесе", Pos::Conjunction),
+            ("үшін", Pos::Postposition),
+            ("соң", Pos::Noun),
+            ("соң", Pos::Postposition),
+            ("мен", Pos::Conjunction),
+            ("мен", Pos::Postposition),
         ] {
             let known = self
                 .lookup(lemma)

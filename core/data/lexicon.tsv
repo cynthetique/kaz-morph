@@ -862,6 +862,7 @@
 акционер	Noun
 акционерлік	Adjective
 акция	Noun
+ал	Conjunction
 ал	Verb
 алабажақ	Adjective
 алабажақ	Noun
@@ -1586,6 +1587,7 @@
 арнайы	Adjective
 арнайыландыру	Noun
 арналы	Adjective
+арналған	Postposition
 арнау	Noun
 аромат	Noun
 ароматтық	Adjective
@@ -1633,6 +1635,7 @@
 артығым	Noun
 артық	Adjective
 артық	Adverb
+артық	Postposition
 артықтау	Adjective
 артықтылық	Noun
 артықтық	Noun
@@ -1716,6 +1719,7 @@
 арқасыз	Adjective
 арқасыздық	Noun
 арқылы	Adverb
+арқылы	Postposition
 арқыра	Verb
 ас	Noun
 ас	Verb
@@ -2630,6 +2634,7 @@
 байланыссыз	Adjective
 байланыссыз	Adverb
 байланыссыздық	Noun
+байланысты	Postposition
 байланыстылық	Noun
 байланыстыр	Verb
 байланыстыру	Noun
@@ -2960,6 +2965,7 @@
 басыңқы	Adjective
 басқа	Adjective
 басқа	Adverb
+басқа	Postposition
 басқар	Verb
 басқаратын	Adjective
 басқарма	Noun
@@ -3400,6 +3406,7 @@
 беруші	Noun
 бері	Adverb
 бері	Noun
+бері	Postposition
 берік	Adjective
 берік	Noun
 беріктен	Verb
@@ -3435,6 +3442,7 @@
 бетеге	Noun
 бетегебоз	Noun
 бетегелі	Adjective
+бетер	Postposition
 беткей	Noun
 бетон	Noun
 бетонды	Adjective
@@ -3597,6 +3605,7 @@
 бозғылт	Adjective
 бозқараған	Noun
 бой	Noun
+бойда	Postposition
 бойдана	Noun
 бойдақ	Noun
 бойжет	Verb
@@ -3616,6 +3625,10 @@
 бойсұнушылық	Noun
 бойтұмар	Noun
 бойы	Noun
+бойы	Postposition
+бойымен	Postposition
+бойында	Postposition
+бойынша	Postposition
 бокал	Noun
 бокс	Noun
 боксит	Noun
@@ -3960,6 +3973,7 @@
 біраз	Noun
 бірауыздан	Adverb
 бірауызды	Adjective
+бірақ	Conjunction
 бірақта	Adverb
 бірбеткей	Adjective
 бірбуынды	Adjective
@@ -4231,6 +4245,7 @@
 бұрылыс	Noun
 бұрым	Noun
 бұрымша	Noun
+бұрын	Postposition
 бұрында	Adverb
 бұрындары	Adverb
 бұрыннан	Adverb
@@ -5133,6 +5148,8 @@
 гүрсіл	Noun
 гүрсілдеу	Noun
 гүріл	Noun
+гөрі	Postposition
+да	Conjunction
 дабдыра	Verb
 дабыл	Noun
 дабылпаз	Noun
@@ -5309,6 +5326,7 @@
 дегбір	Noun
 дегдіту	Noun
 дегелек	Noun
+деген	Postposition
 дегенерация	Noun
 дегенмен	Adverb
 деградация	Noun
@@ -5328,6 +5346,7 @@
 деиндустриализация	Noun
 дейтерий	Noun
 дейін	Adverb
+дейін	Postposition
 дейінгі	Adjective
 дейінгі	Adverb
 декабрь	Noun
@@ -6093,6 +6112,8 @@
 егемен	Adjective
 егемендендіру	Noun
 егемендік	Noun
+егер	Conjunction
+егерде	Conjunction
 егерле	Verb
 егес	Noun
 егес	Verb
@@ -6662,6 +6683,7 @@
 жайлау	Noun
 жайлы	Adjective
 жайлы	Adverb
+жайлы	Postposition
 жайлылық	Noun
 жайма	Noun
 жайна	Verb
@@ -6680,6 +6702,7 @@
 жайылма	Noun
 жайылым	Noun
 жайын	Noun
+жайында	Postposition
 жайға	Verb
 жайғас	Verb
 жайғастыр	Verb
@@ -7185,6 +7208,7 @@
 жағдай	Noun
 жағдайлық	Adjective
 жағдайсыз	Adjective
+жағдайында	Postposition
 жағдаят	Noun
 жағрафия	Noun
 жағрафиялық	Adjective
@@ -7227,6 +7251,7 @@
 жақын	Adjective
 жақын	Adverb
 жақын	Noun
+жақын	Postposition
 жақында	Adverb
 жақында	Verb
 жақындап	Adverb
@@ -7705,6 +7730,7 @@
 жуындыр	Verb
 жуырда	Adverb
 жуық	Adjective
+жуық	Postposition
 жуықта	Verb
 жуықтау	Noun
 жуықтық	Noun
@@ -8052,6 +8078,7 @@
 жәндік	Noun
 жәндіккоректі	Adjective
 жәндіккоректілер	Noun
+және	Conjunction
 жәннат	Noun
 жәрдем	Noun
 жәрдемақы	Noun
@@ -8079,6 +8106,7 @@
 жөнелтуші	Noun
 жөнсіз	Adjective
 жөнсіздік	Noun
+жөнінде	Postposition
 жөргек	Noun
 жөргекте	Verb
 жөтел	Noun
@@ -9037,6 +9065,7 @@
 кейігіштік	Noun
 кейін	Adverb
 кейін	Noun
+кейін	Postposition
 кейіннен	Adverb
 кейінірек	Adverb
 кейіп	Noun
@@ -10125,6 +10154,7 @@
 күйік	Noun
 күйікшілік	Noun
 күйінген	Adjective
+күйінше	Postposition
 күйініш	Noun
 күйінішті	Adjective
 күйіс	Noun
@@ -10933,6 +10963,7 @@
 лұғат	Noun
 ләззат	Noun
 ләззатты	Adjective
+ләкин	Conjunction
 магента	Noun
 магистр	Noun
 магистраль	Noun
@@ -11268,6 +11299,7 @@
 мақсатсыз	Adverb
 мақсаттағыдай	Adjective
 мақсатты	Adjective
+мақсатында	Postposition
 мақсым	Noun
 мақсұм	Noun
 мақта	Noun
@@ -11404,6 +11436,8 @@
 мемориал	Noun
 мемориалдық	Adjective
 меморизация	Noun
+мен	Conjunction
+мен	Postposition
 менгир	Noun
 менделевий	Noun
 менделизм	Noun
@@ -11977,6 +12011,7 @@
 мінші	Adjective
 міншіл	Adjective
 міңгірле	Verb
+мүбада	Conjunction
 мүгедек	Adjective
 мүгедек	Noun
 мүгедектен	Verb
@@ -12304,6 +12339,7 @@
 нақұрыс	Noun
 нақұрыстан	Verb
 нақұрыстық	Noun
+не	Conjunction
 небір	Adjective
 небір	Noun
 небәрі	Adverb
@@ -12357,6 +12393,7 @@
 нематод	Noun
 немене	Adverb
 немере	Noun
+немесе	Conjunction
 неміс	Adjective
 немқұрайлы	Adjective
 немқұрайлы	Adverb
@@ -12718,6 +12755,7 @@
 оналтылық	Adjective
 онбуын	Noun
 онда	Adverb
+онда	Conjunction
 ондатр	Noun
 ондық	Noun
 онжылдық	Noun
@@ -12780,6 +12818,7 @@
 ора	Verb
 ораза	Noun
 орай	Noun
+орай	Postposition
 орал	Noun
 орал	Verb
 оралдық	Adjective
@@ -12849,6 +12888,7 @@
 орнатыл	Verb
 орнатылған	Adjective
 орнитология	Noun
+орнына	Postposition
 орнықты	Adjective
 орнықтыр	Verb
 орогена	Noun
@@ -14090,6 +14130,7 @@
 реттеуіш	Noun
 реттік	Adjective
 ретушь	Noun
+ретінде	Postposition
 референдум	Noun
 референт	Noun
 референция	Noun
@@ -14268,6 +14309,7 @@
 сайрағыш	Noun
 сайсағыз	Noun
 сайт	Noun
+сайын	Postposition
 сайыс	Noun
 сайыс	Verb
 сайысушы	Noun
@@ -14318,6 +14360,7 @@
 салушы	Noun
 салшы	Noun
 салым	Noun
+салым	Postposition
 салымсыз	Adjective
 салымшы	Noun
 салын	Verb
@@ -14610,6 +14653,7 @@
 саңырауқұлақша	Noun
 саңғырлаған	Adjective
 свитер	Noun
+себебі	Conjunction
 себеп	Noun
 себепкер	Noun
 себепсіз	Adjective
@@ -14698,6 +14742,7 @@
 секция	Noun
 секіл	Noun
 секілді	Adverb
+секілді	Postposition
 секір	Verb
 секіргіш	Noun
 сел	Noun
@@ -14951,6 +14996,7 @@
 сияқтан	Verb
 сияқты	Adjective
 сияқты	Adverb
+сияқты	Postposition
 сиқыр	Noun
 сиқырла	Verb
 сиқырлаған	Adjective
@@ -15136,6 +15182,7 @@
 соқырішек	Noun
 соққы	Noun
 соң	Noun
+соң	Postposition
 соңына	Adverb
 соңында	Adverb
 соңғы	Adjective
@@ -15737,6 +15784,7 @@
 сәйгүлік	Noun
 сәйкес	Adjective
 сәйкес	Adverb
+сәйкес	Postposition
 сәйкессіздік	Noun
 сәйкестел	Verb
 сәйкестен	Verb
@@ -15975,6 +16023,7 @@
 талқылас	Verb
 талқылау	Noun
 там	Verb
+таман	Postposition
 тамаринд	Noun
 тамаша	Adjective
 тамаша	Adverb
@@ -16097,6 +16146,7 @@
 тарсыл	Noun
 тарсылда	Verb
 тарт	Verb
+тарта	Postposition
 тартпа	Noun
 тарттыр	Verb
 тарту	Noun
@@ -16186,6 +16236,7 @@
 тая	Verb
 таяз	Adjective
 таян	Verb
+таяу	Postposition
 таяуда	Adverb
 таяқ	Noun
 таяқша	Noun
@@ -16308,6 +16359,7 @@
 тезірек	Adverb
 теизм	Noun
 тек	Adverb
+тек	Conjunction
 тек	Noun
 теке	Noun
 текежаумыт	Noun
@@ -16939,6 +16991,7 @@
 тура	Verb
 турайтын	Adjective
 турала	Verb
+туралы	Postposition
 туралық	Noun
 турашыл	Adjective
 турбина	Noun
@@ -17032,6 +17085,7 @@
 тырысу	Noun
 тырысқақтық	Adjective
 тыс	Noun
+тыс	Postposition
 тысыр	Noun
 тышқан	Noun
 тыянақтал	Verb
@@ -17218,6 +17272,7 @@
 түгенде	Verb
 түгендеу	Noun
 түгес	Verb
+түгіл	Conjunction
 түз	Noun
 түз	Verb
 түзе	Verb
@@ -17342,6 +17397,7 @@
 түссіздік	Noun
 түсте	Adverb
 түстен	Verb
+түстес	Postposition
 түсті	Adjective
 түстік	Noun
 түсім	Noun
@@ -17584,6 +17640,7 @@
 тәрізден	Verb
 тәріздес	Adjective
 тәрізді	Adjective
+тәрізді	Postposition
 тәсіл	Noun
 тәсілқой	Adjective
 тәте	Noun
@@ -17692,6 +17749,7 @@
 төңіректе	Adverb
 төңіректегі	Adjective
 у	Noun
+уа	Conjunction
 уайым	Noun
 уайымда	Verb
 уайымдат	Verb
@@ -18172,6 +18230,7 @@
 хатшы	Noun
 хатшылық	Noun
 хақ	Noun
+хақында	Postposition
 хек	Noun
 хелат	Noun
 хелицера	Noun
@@ -18577,6 +18636,7 @@
 шақпақ	Noun
 шақпақтас	Noun
 шақпақты	Adjective
+шақтысы	Postposition
 шақылда	Verb
 шақыр	Verb
 шақыратын	Adjective
@@ -18625,6 +18685,7 @@
 шежіре	Noun
 шежіреші	Noun
 шейх	Noun
+шейін	Postposition
 шек	Noun
 шек	Verb
 шекара	Noun
@@ -18684,6 +18745,7 @@
 шеттет	Verb
 шеттетіл	Verb
 шетін	Adjective
+шетінде	Postposition
 шеш	Verb
 шеше	Noun
 шешей	Noun
@@ -19579,6 +19641,7 @@
 ядро	Noun
 ядролық	Adjective
 ядрошық	Noun
+яки	Conjunction
 якобинділік	Noun
 ямато	Noun
 янтарь	Noun
@@ -19586,6 +19649,7 @@
 ярозит	Noun
 яхта	Noun
 яшма	Noun
+яғни	Conjunction
 ібіліс	Noun
 іждағатты	Adjective
 із	Noun
@@ -19619,6 +19683,7 @@
 ілгекте	Verb
 ілгері	Adverb
 ілгері	Noun
+ілгері	Postposition
 ілгері	Verb
 ілгерілет	Verb
 ілгерілік	Noun
@@ -19685,6 +19750,7 @@
 ісмерлік	Noun
 ісмет	Noun
 іспеттес	Adjective
+іспетті	Postposition
 іссапар	Noun
 істе	Verb
 істел	Verb
@@ -19714,6 +19780,7 @@
 ішік	Noun
 ішімдік	Noun
 ішінара	Adverb
+ішінде	Postposition
 ішіне	Adverb
 ғажайып	Adjective
 ғажап	Adjective
@@ -19769,6 +19836,7 @@
 ғұмырнама	Noun
 ғұмырнамалық	Adjective
 ғұн	Noun
+ғұрлы	Postposition
 ғұрып	Noun
 Қарақойлы	Noun
 Құдай	Noun
@@ -19779,6 +19847,7 @@
 қабанша	Noun
 қабарған	Adjective
 қабат	Noun
+қабат	Postposition
 қабатта	Verb
 қабаттал	Verb
 қабаттасушылық	Noun
@@ -20219,6 +20288,7 @@
 қаражидек	Noun
 қаражүрек	Adjective
 қарай	Adverb
+қарай	Postposition
 қарай	Verb
 қарайла	Verb
 қарайт	Verb
@@ -20228,17 +20298,23 @@
 қаракеттер	Noun
 қаракүзен	Noun
 қаракүрең	Adjective
+қарал	Postposition
 қарал	Verb
 қарала	Verb
 қаралан	Verb
 қаралы	Adjective
 қаралған	Adjective
 қарамай	Noun
+қарамай	Postposition
 қарамайла	Verb
 қарамайшы	Noun
 қарамайшылық	Noun
 қарамала	Noun
+қарамастан	Postposition
 қарамағы	Noun
+қарамағында	Postposition
+қарамағындағы	Postposition
+қаран	Postposition
 қаран	Verb
 қарандаш	Noun
 қарапайым	Adjective
@@ -20271,6 +20347,7 @@
 қарашық	Noun
 қарағай	Noun
 қараған	Noun
+қарағанда	Postposition
 қарағаш	Noun
 қарақалпақ	Noun
 қарақат	Noun
@@ -20314,6 +20391,7 @@
 қарсаң	Noun
 қарсы	Adjective
 қарсы	Adverb
+қарсы	Postposition
 қарсыз	Adjective
 қарсылас	Adjective
 қарсылас	Noun
@@ -20430,6 +20508,7 @@
 қаталдық	Noun
 қатар	Adverb
 қатар	Noun
+қатар	Postposition
 қатардағы	Adjective
 қатарла	Verb
 қатарлап	Adverb
@@ -20481,6 +20560,7 @@
 қатысатын	Noun
 қатысты	Adjective
 қатысты	Adverb
+қатысты	Postposition
 қатыстыр	Verb
 қатыстырыл	Verb
 қатысу	Noun
@@ -20902,6 +20982,7 @@
 қос	Noun
 қос	Verb
 қоса	Adverb
+қоса	Postposition
 қосалқы	Adjective
 қосалқы	Noun
 қосарла	Verb
@@ -21461,6 +21542,7 @@
 құрбандық	Noun
 құрбы	Noun
 құрдас	Noun
+құрлы	Postposition
 құрлық	Noun
 құрлықтық	Adjective
 құрма	Noun
@@ -21751,6 +21833,7 @@
 үштаған	Noun
 үштік	Noun
 үштүсті	Adjective
+үшін	Postposition
 үшінші	Noun
 үюші	Noun
 үңгі	Noun
@@ -22024,6 +22107,7 @@
 ұқыпты	Adverb
 ұңғы	Noun
 ұңғылау	Noun
+һәм	Conjunction
 әбден	Adverb
 әбжылан	Noun
 әбзел	Noun
@@ -22151,6 +22235,7 @@
 әлбетте	Adverb
 әлгіде	Adverb
 әлгіндей	Adverb
+әлде	Conjunction
 әлдебір	Adjective
 әлден	Verb
 әлдеқайда	Adverb
@@ -22237,6 +22322,8 @@
 әртүрлі	Adjective
 әртүрлілік	Noun
 әрі	Adverb
+әрі	Conjunction
+әрі	Postposition
 әріп	Noun
 әріпсан	Noun
 әріптес	Noun
@@ -22360,6 +22447,7 @@
 өзіндік	Adjective
 өзінділік	Noun
 өйт	Verb
+өйткені	Conjunction
 өкпе	Noun
 өкпек	Adjective
 өкпеле	Verb
