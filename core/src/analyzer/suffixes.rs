@@ -5,13 +5,48 @@ use super::Analyzer;
 const LOCATIVE: &[&str] = &["да", "де", "та", "те"];
 const PLURAL: &[&str] = &["лар", "лер", "дар", "дер", "тар", "тер"];
 
+pub(super) fn split_plural(word: &str) -> Option<(&str, &str)> {
+    PLURAL.iter().find_map(|&ending| {
+        word.strip_suffix(ending)
+            .filter(|s| !s.is_empty())
+            .map(|s| (s, ending))
+    })
+}
+
 fn strip_nominal_suffix<'a>(word: &'a str, suffix: &str) -> Option<&'a str> {
     let stem = word.strip_suffix(suffix)?;
     (!stem.is_empty() && phonology::is_valid_suffix(stem, suffix)).then_some(stem)
 }
 
+pub(super) fn case_stems(word: &str) -> impl Iterator<Item = (&str, Case)> {
+    const ENDINGS: &[(&[&str], Case)] = &[
+        (&["менен", "бенен", "пенен"], Case::Instrumental),
+        (&["мен", "бен", "пен"], Case::Instrumental),
+        (&["ның", "нің", "дың", "дің", "тың", "тің"], Case::Genitive),
+        (&["дан", "ден", "тан", "тен", "нан", "нен"], Case::Ablative),
+        (LOCATIVE, Case::Locative),
+        (&["ға", "ге", "қа", "ке", "на", "не"], Case::Dative),
+        (&["ны", "ні", "ды", "ді", "ты", "ті"], Case::Accusative),
+    ];
+    split_endings(word, ENDINGS)
+}
+
+fn split_endings<'a, T: Copy + 'static>(
+    word: &'a str,
+    table: &'static [(&'static [&'static str], T)],
+) -> impl Iterator<Item = (&'a str, T)> {
+    table.iter().flat_map(move |&(endings, tag)| {
+        endings.iter().filter_map(move |ending| {
+            word.strip_suffix(ending)
+                .filter(|s| !s.is_empty())
+                .map(|s| (s, tag))
+        })
+    })
+}
+
 pub(super) fn strip_plural(word: &str) -> Option<&str> {
-    PLURAL.iter().find_map(|s| strip_nominal_suffix(word, s))
+    let (stem, ending) = split_plural(word)?;
+    phonology::is_valid_suffix(stem, ending).then_some(stem)
 }
 
 pub(super) fn strip_locative(word: &str) -> Option<&str> {
@@ -28,7 +63,24 @@ pub(super) fn strip_possessed_case(word: &str) -> Option<(&str, Case)> {
         ("е", Case::Dative),
     ]
     .into_iter()
-    .find_map(|(suffix, case)| strip_nominal_suffix(word, suffix).map(|stem| (stem, case)))
+    .find_map(|(suffix, case)| {
+        word.strip_suffix(suffix)
+            .filter(|s| !s.is_empty())
+            .map(|s| (s, case))
+    })
+}
+
+/// Possessive endings with a linking vowel, plus the third-person -сы/-сі.
+pub(super) fn possessive_stems(word: &str) -> impl Iterator<Item = (&str, Possession)> {
+    const ENDINGS: &[(&[&str], Possession)] = &[
+        (&["ымыз", "іміз", "ұмыз", "үміз"], Possession::P1Pl),
+        (&["ыңыз", "іңіз", "ұңыз", "үңіз"], Possession::P2SgFormal),
+        (&["ың", "ің", "ұң", "үң"], Possession::P2Sg),
+        (&["сы", "сі"], Possession::P3Sg),
+        (&["ы", "і"], Possession::P3Sg),
+        (&["ым", "ім"], Possession::P1Sg),
+    ];
+    split_endings(word, ENDINGS)
 }
 
 pub(super) fn strip_gan(word: &str) -> Option<&str> {
@@ -55,48 +107,17 @@ pub(super) fn strip_gan(word: &str) -> Option<&str> {
 #[allow(clippy::unused_self)]
 impl Analyzer {
     pub(super) fn strip_case<'a>(&self, word: &'a str) -> Vec<(&'a str, Option<Case>)> {
-        let table: &[(&[&str], Case)] = &[
-            (&["менен", "бенен", "пенен"], Case::Instrumental),
-            (&["мен", "бен", "пен"], Case::Instrumental),
-            (&["ның", "нің", "дың", "дің", "тың", "тің"], Case::Genitive),
-            (&["дан", "ден", "тан", "тен", "нан", "нен"], Case::Ablative),
-            (LOCATIVE, Case::Locative),
-            (&["ға", "ге", "қа", "ке", "на", "не"], Case::Dative),
-            (&["ны", "ні", "ды", "ді", "ты", "ті"], Case::Accusative),
-        ];
-
-        let mut results = Vec::new();
-        for (suffixes, case) in table {
-            for suffix in *suffixes {
-                if let Some(stem) = strip_nominal_suffix(word, suffix) {
-                    results.push((stem, Some(*case)));
-                }
-            }
-        }
-        results
+        case_stems(word)
+            .filter(|(stem, _)| phonology::is_valid_suffix(stem, &word[stem.len()..]))
+            .map(|(stem, case)| (stem, Some(case)))
+            .collect()
     }
 
     pub(super) fn strip_possessive<'a>(&self, word: &'a str) -> Vec<(&'a str, Option<Possession>)> {
-        let table: &[(&[&str], Possession)] = &[
-            (&["ымыз", "іміз", "ұмыз", "үміз"], Possession::P1Pl),
-            (&["ыңыз", "іңіз", "ұңыз", "үңіз"], Possession::P2SgFormal),
-            (&["ың", "ің", "ұң", "үң"], Possession::P2Sg),
-            (&["сы", "сі"], Possession::P3Sg),
-            (&["ы", "і"], Possession::P3Sg),
-            (&["ым", "ім"], Possession::P1Sg),
-        ];
-
-        let mut results = Vec::new();
-        for (suffixes, poss) in table {
-            for sfx in *suffixes {
-                if let Some(stem) = word.strip_suffix(sfx) {
-                    if !stem.is_empty() && phonology::is_valid_suffix(stem, sfx) {
-                        results.push((stem, Some(*poss)));
-                    }
-                }
-            }
-        }
-        results
+        possessive_stems(word)
+            .filter(|(stem, _)| phonology::is_valid_suffix(stem, &word[stem.len()..]))
+            .map(|(stem, person)| (stem, Some(person)))
+            .collect()
     }
 
     pub(super) fn strip_past_transitional<'a>(&self, word: &'a str) -> Vec<(&'a str, Option<Tense>)> {
@@ -200,20 +221,20 @@ pub(super) fn stems_before_vowel(surface: &str) -> impl Iterator<Item = std::bor
     use std::borrow::Cow;
     let mut chars = surface.char_indices().rev();
     let last = chars.next();
-    let after_vowel = chars.next().is_some_and(|(_, c)| phonology::is_vowel(c));
+    let after_vowel = chars.next().is_some_and(|(_, c)| c == 'я' || phonology::is_vowel(c));
     let stop_voices =
         after_vowel && last.is_some_and(|(_, c)| phonology::devoiced_to_voiced(c).is_some());
     let literal = (!surface.is_empty() && !stop_voices).then_some(Cow::Borrowed(surface));
-    let restored = last.and_then(|(offset, c)| {
-        if !after_vowel {
-            return None;
-        }
-        let stop = phonology::voiced_to_devoiced(c)?;
-        let mut stem = surface[..offset].to_owned();
-        stem.push(stop);
-        Some(Cow::Owned(stem))
-    });
+    let restored = after_vowel.then(|| devoiced_stem(surface)).flatten().map(Cow::Owned);
     literal.into_iter().chain(restored)
+}
+
+pub(super) fn devoiced_stem(surface: &str) -> Option<String> {
+    let (offset, last) = surface.char_indices().next_back()?;
+    let stop = phonology::voiced_to_devoiced(last)?;
+    let mut lemma = surface[..offset].to_owned();
+    lemma.push(stop);
+    Some(lemma)
 }
 
 pub(super) fn verb_harmony(stem: &str) -> Option<phonology::VowelGroup> {
