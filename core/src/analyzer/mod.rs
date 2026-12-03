@@ -10,7 +10,6 @@ mod suffixes;
 
 use crate::irregular;
 use crate::lexicon::Lexicon;
-use crate::phonology;
 use crate::types::*;
 
 pub struct Analyzer {
@@ -126,22 +125,6 @@ impl Analyzer {
         }
 
         results
-    }
-    #[allow(clippy::unused_self)]
-    /// Generate stem variants by reversing consonant mutations.
-    fn stem_variants(&self, stem: &str) -> Vec<String> {
-        let mut variants = vec![stem.to_string()];
-
-        let chars: Vec<char> = stem.chars().collect();
-        if let Some(&last) = chars.last() {
-            if let Some(devoiced) = phonology::voiced_to_devoiced(last) {
-                let mut restored: String = chars[..chars.len() - 1].iter().collect();
-                restored.push(devoiced);
-                variants.push(restored);
-            }
-        }
-
-        variants
     }
 }
 

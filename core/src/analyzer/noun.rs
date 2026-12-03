@@ -1,43 +1,83 @@
 use super::{
     derivation::split_agent_suffix,
-    suffixes::{strip_plural, strip_possessed_case},
+    suffixes::{
+        case_stems, devoiced_stem, possessive_stems, split_plural, stems_before_vowel,
+        strip_possessed_case,
+    },
     Analyzer,
 };
 use crate::phonology;
 use crate::types::*;
+use std::borrow::Cow;
 
 impl Analyzer {
     pub(super) fn try_noun(&self, word: &str, results: &mut Vec<MorphAnalysis>) {
-        let cases = self
-            .strip_case(word)
-            .into_iter()
-            .chain([(word, None)])
-            .map(|(stem, case)| (stem, case, false));
+        let cases = case_stems(word)
+            .map(|(stem, case)| (stem, Some(case), false))
+            .chain([(word, None, false)]);
         let possessed = strip_possessed_case(word).map(|(stem, case)| (stem, Some(case), true));
         for (without_case, case, requires_possession) in cases.chain(possessed) {
-            let mut after_poss = self.strip_possessive(without_case);
-            after_poss.push((without_case, None));
-            if let Some((stem, poss)) = agent_possessive(without_case) {
-                after_poss.push((stem, Some(poss)));
-            }
-
+            let case_ending = &word[without_case.len()..];
+            let regular_case = phonology::is_valid_suffix(without_case, case_ending);
+            let case_harmony = if case == Some(Case::Instrumental) {
+                None // -мен/-бен has the same vowel after front and back stems.
+            } else {
+                phonology::vowel_group(case_ending)
+            };
+            let after_poss = possessive_stems(without_case)
+                .map(|(stem, person)| (stem, Some(person)))
+                .chain([(without_case, None)])
+                .chain(vowel_possessive(without_case).map(|(stem, person)| (stem, Some(person))));
             for (without_possession, poss) in after_poss {
-                let plural =
-                    strip_plural(without_possession).map(|stem| (stem, Some(Number::Plural)));
-                for (stem, number) in plural.into_iter().chain([(without_possession, None)]) {
-                    if split_agent_suffix(stem).is_some() {
-                        if !valid_agent_endings(
-                            &without_possession[stem.len()..],
-                            &without_case[without_possession.len()..],
-                            &word[without_case.len()..],
-                            case,
-                        ) {
-                            continue;
-                        }
-                    } else if requires_possession {
+                let poss_ending = &without_case[without_possession.len()..];
+                let required_harmony = if poss.is_some() {
+                    let poss_harmony = phonology::vowel_group(poss_ending);
+                    if vowel_final(without_possession) != poss_ending.starts_with(['м', 'ң', 'с'])
+                        || !case_fits(poss_ending, case_ending, case, false)
+                        || poss_harmony.zip(case_harmony).is_some_and(|(p, c)| p != c)
+                    {
                         continue;
                     }
-                    self.try_lookup_noun(stem, case, poss, number, results);
+                    poss_harmony.or(case_harmony)
+                } else if requires_possession || !regular_case {
+                    continue;
+                } else {
+                    None
+                };
+                let plural = split_plural(without_possession)
+                    .filter(|(stem, ending)| {
+                        if poss.is_some() {
+                            poss_ending.starts_with(['ы', 'і']) && plural_fits(stem, ending)
+                        } else {
+                            phonology::is_valid_suffix(stem, ending)
+                        }
+                    })
+                    .map(|(stem, _)| (stem, Some(Number::Plural)));
+                for (stem, number) in plural.into_iter().chain([(without_possession, None)]) {
+                    let agent = split_agent_suffix(stem).is_some();
+                    let plural_ending = &without_possession[stem.len()..];
+                    if (agent || linking_vowel_lemma(stem).is_some())
+                        && poss.is_none()
+                        && ((!plural_ending.is_empty() && !plural_ending.starts_with('л'))
+                            || !case_fits("", case_ending, case, number.is_none()))
+                    {
+                        continue;
+                    }
+                    // New possessive parses can coincide with an established lexical or
+                    // inflected reading, e.g. the postposition үшін and үш-і-н.
+                    let fallback = !agent
+                        && (requires_possession
+                            || !regular_case
+                            || poss_ending.starts_with(['м', 'ң'])
+                            || !phonology::is_valid_suffix(without_possession, poss_ending)
+                            || !phonology::is_valid_suffix(stem, plural_ending));
+                    let features = Features {
+                        number,
+                        case,
+                        possession: poss,
+                        ..Features::default()
+                    };
+                    self.try_lookup_noun(stem, &features, required_harmony, fallback, results);
                 }
             }
         }
@@ -46,39 +86,51 @@ impl Analyzer {
     fn try_lookup_noun(
         &self,
         stem: &str,
-        case: Option<Case>,
-        poss: Option<Possession>,
-        number: Option<Number>,
+        features: &Features,
+        required_harmony: Option<phonology::VowelGroup>,
+        fallback: bool,
         results: &mut Vec<MorphAnalysis>,
     ) {
         if stem.is_empty() {
             return;
         }
 
-        for variant in self.stem_variants(stem) {
+        let score = if fallback {
+            POSSESSIVE_FALLBACK_SCORE
+        } else {
+            0.5
+        };
+        for (variant, score) in noun_stems(stem, features, score) {
+            if let Some(required) = required_harmony {
+                let harmony = if features.possession == Some(Possession::P3Sg)
+                    && features.number.is_none()
+                    && variant.ends_with("ль")
+                {
+                    Some(phonology::VowelGroup::Front) // медаль → медалін
+                } else if linking_vowel_lemma(stem) == Some(variant.as_ref()) {
+                    noun_harmony(stem) // факт-і-сі follows the linking vowel.
+                } else {
+                    noun_harmony(&variant)
+                };
+                if harmony != Some(required) {
+                    continue;
+                }
+            }
             let entry = self
                 .lexicon
                 .lookup(&variant)
                 .and_then(|entries| entries.iter().find(|e| e.pos == Pos::Noun));
-            let lemma = entry.map_or(variant.as_str(), |e| &e.lemma);
+            let lemma = entry.map_or_else(|| variant.as_ref(), |e| e.lemma.as_str());
             let derivation = self.agent_derivation(lemma, entry.is_some());
-            let score = if entry.is_some() {
-                let suffix_len = stem.len().abs_diff(variant.len());
-                (suffix_len as f32).mul_add(0.05, 0.5)
-            } else if variant == stem && derivation.is_some() {
-                0.3
-            } else {
-                continue;
+            let score = match entry {
+                Some(_) => score,
+                None if variant == stem && derivation.is_some() => 0.3,
+                None => continue,
             };
             results.push(MorphAnalysis {
                 lemma: lemma.to_owned(),
                 pos: Pos::Noun,
-                features: Features {
-                    number,
-                    case,
-                    possession: poss,
-                    ..Features::default()
-                },
+                features: features.clone(),
                 derivation,
                 score,
             });
@@ -86,25 +138,114 @@ impl Analyzer {
     }
 }
 
-// Harmony was checked while stripping the suffixes. Check their consonants at
-// the vowel-final boundary and after plural and possessive agreement.
-fn valid_agent_endings(plural: &str, poss: &str, ending: &str, case: Option<Case>) -> bool {
-    if !plural.is_empty() && !plural.starts_with('л') {
-        return false;
-    }
-    if !poss.is_empty() {
-        let fits = if plural.is_empty() {
-            poss.starts_with(['м', 'ң', 'с'])
+const POSSESSIVE_FALLBACK_SCORE: f32 = 0.25;
+
+// These loanword endings retain п before a vowel, unlike кітап → кітабы.
+fn invariant_final_p(stem: &str) -> bool {
+    stem.ends_with("ип") || stem.ends_with("скоп") || matches!(stem, "окоп" | "сироп")
+}
+
+fn noun_stems<'a>(surface: &'a str, features: &Features, score: f32) -> Vec<(Cow<'a, str>, f32)> {
+    let mut stems = Vec::new();
+    let before_possessive_vowel =
+        features.possession.is_some() && features.number.is_none() && !vowel_final(surface);
+    if before_possessive_vowel {
+        if surface.ends_with('ь') {
+            return stems; // The soft sign drops before the possessive vowel.
+        }
+        if invariant_final_p(surface) || matches!(surface, "сап" | "тарап") {
+            stems.push((Cow::Borrowed(surface), score));
         } else {
-            poss.starts_with(['ы', 'і'])
-        };
-        if !fits {
-            return false;
+            stems.extend(
+                stems_before_vowel(surface)
+                    .filter(|v| v.as_ref() == surface || !invariant_final_p(v))
+                    .map(|v| (v, score)),
+            );
+        }
+        if let Some(lemma) = reduced_lemma(surface) {
+            stems.push((Cow::Borrowed(lemma), POSSESSIVE_FALLBACK_SCORE));
+        }
+        if surface.ends_with(phonology::is_consonant) {
+            stems.push((Cow::Owned(format!("{surface}ь")), POSSESSIVE_FALLBACK_SCORE));
+        }
+    } else {
+        stems.push((Cow::Borrowed(surface), score));
+        if features.possession.is_none() {
+            if let Some(lemma) = devoiced_stem(surface) {
+                stems.push((Cow::Owned(lemma), score));
+            }
         }
     }
+    if features.case.is_some() || features.number.is_some() || features.possession.is_some() {
+        if let Some(lemma) = linking_vowel_lemma(surface) {
+            stems.push((Cow::Borrowed(lemma), POSSESSIVE_FALLBACK_SCORE));
+        }
+    }
+    stems
+}
+
+// The high vowel drops in these stems before a vowel-initial possessive.
+fn reduced_lemma(stem: &str) -> Option<&'static str> {
+    Some(match stem {
+        "ауз" => "ауыз",
+        "әрп" => "әріп",
+        "ерк" => "ерік",
+        "ерн" => "ерін",
+        "кәсіпорн" => "кәсіпорын",
+        "көрк" => "көрік",
+        "қалп" => "қалып",
+        "қарн" => "қарын",
+        "қауп" => "қауіп",
+        "құлқ" => "құлық",
+        "мойн" => "мойын",
+        "мұрн" => "мұрын",
+        "орн" => "орын",
+        "халқ" => "халық",
+        _ => return None,
+    })
+}
+
+// объект-і-ні is accusative; объект-і-сі-н also marks possession.
+fn linking_vowel_lemma(stem: &str) -> Option<&str> {
+    stem.strip_suffix('і').filter(|base| base.ends_with("кт"))
+}
+
+fn vowel_final(stem: &str) -> bool {
+    stem.ends_with(|c| c == 'я' || (phonology::is_vowel(c) && !matches!(c, 'и' | 'у')))
+}
+
+fn noun_harmony(stem: &str) -> Option<phonology::VowelGroup> {
+    use phonology::VowelGroup::Back;
+    // Final у after a vowel is a glide: күйеу-і.
+    let stem = stem
+        .strip_suffix('у')
+        .filter(|s| vowel_final(s))
+        .unwrap_or(stem);
+    if stem.ends_with('я') || matches!(stem, "тарих" | "ми") {
+        return Some(Back);
+    }
+    phonology::vowel_group(stem)
+}
+
+fn harmony_fits(stem: &str, ending: &str) -> bool {
+    phonology::vowel_group(ending).is_none_or(|group| noun_harmony(stem) == Some(group))
+}
+
+fn plural_fits(stem: &str, ending: &str) -> bool {
+    let initial = match stem.trim_end_matches('ь').chars().next_back() {
+        Some('р' | 'й' | 'у' | 'и' | 'я') => 'л',
+        Some(c) if phonology::is_vowel(c) => 'л',
+        Some('л' | 'м' | 'н' | 'ң' | 'з' | 'ж') => 'д',
+        Some(_) => 'т',
+        None => return false,
+    };
+    ending.starts_with(initial) && harmony_fits(stem, ending)
+}
+
+fn case_fits(poss: &str, ending: &str, case: Option<Case>, bare_vowel: bool) -> bool {
     let third = matches!(poss, "сы" | "сі" | "ы" | "і");
     let nasal = poss.ends_with(['м', 'ң']);
-    let vowel = third || (plural.is_empty() && poss.is_empty());
+    let vowel = third || bare_vowel;
     match case {
         Some(Case::Genitive) => ending.starts_with(if vowel || nasal { 'н' } else { 'д' }),
         Some(Case::Dative) if nasal => matches!(ending, "а" | "е"),
@@ -122,7 +263,7 @@ fn valid_agent_endings(plural: &str, poss: &str, ending: &str, case: Option<Case
     }
 }
 
-fn agent_possessive(word: &str) -> Option<(&str, Possession)> {
+fn vowel_possessive(word: &str) -> Option<(&str, Possession)> {
     [
         ("м", Possession::P1Sg),
         ("ң", Possession::P2Sg),
@@ -134,7 +275,6 @@ fn agent_possessive(word: &str) -> Option<(&str, Possession)> {
     .into_iter()
     .find_map(|(suffix, poss)| {
         let stem = word.strip_suffix(suffix)?;
-        split_agent_suffix(stem)?;
-        phonology::is_valid_suffix(stem, suffix).then_some((stem, poss))
+        vowel_final(stem).then_some((stem, poss))
     })
 }
