@@ -25,9 +25,8 @@ Existing tools either need a full FST toolchain (Apertium) or are unmaintained r
 
 ## Quick Start
 
-```toml
-[dependencies]
-kaz-morph = "0.1.0"
+```sh
+cargo add kaz-morph
 ```
 
 ```rust
