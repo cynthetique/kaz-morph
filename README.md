@@ -2,9 +2,10 @@
 
 Rule-based morphological analyzer for Kazakh: written in Rust, with bindings for Python and WASM.
 
-[![Crates.io](https://img.shields.io/crates/v/kaz-morph)](https://crates.io/crates/kaz-morph)
+[![crates.io](https://img.shields.io/crates/v/kaz-morph?label=crates.io&logo=rust&logoColor=white)](https://crates.io/crates/kaz-morph)
+[![PyPI](https://img.shields.io/pypi/v/kaz-morph?label=PyPI&logo=pypi&logoColor=white&color=3775a9)](https://pypi.org/project/kaz-morph/)
+[![npm](https://img.shields.io/npm/v/kaz-morph-wasm?label=npm&logo=npm&logoColor=white&color=cb3837)](https://www.npmjs.com/package/kaz-morph-wasm)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-
 
 ## The problem
 
