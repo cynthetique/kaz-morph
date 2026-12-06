@@ -1,4 +1,5 @@
 mod noun;
+mod nominal;
 mod verb;
 mod present_future;
 mod adjective;
@@ -72,6 +73,8 @@ impl Analyzer {
                     },
                     score: match e.pos {
                         Pos::Conjunction | Pos::Postposition => self.function_word_score,
+                        // не can also be the conjunction ‘or’.
+                        Pos::Pronoun if word == "не" => self.function_word_score,
                         _ => 1.0,
                     },
                 });
