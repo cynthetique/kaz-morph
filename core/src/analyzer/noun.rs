@@ -30,7 +30,7 @@ impl Analyzer {
                 .chain(vowel_possessive(without_case).map(|(stem, person)| (stem, Some(person))));
             for (without_possession, poss) in after_poss {
                 let poss_ending = &without_case[without_possession.len()..];
-                self.try_regular_pronoun(
+                self.try_pronoun_or_numeral(
                     without_possession,
                     (poss, poss_ending),
                     (case, case_ending),
@@ -222,6 +222,9 @@ pub(super) fn vowel_final(stem: &str) -> bool {
 
 pub(super) fn noun_harmony(stem: &str) -> Option<phonology::VowelGroup> {
     use phonology::VowelGroup::Back;
+    if stem == "елу" {
+        return Some(phonology::VowelGroup::Front); // елуге, елулер
+    }
     // Final у after a vowel is a glide: күйеу-і.
     let stem = stem
         .strip_suffix('у')

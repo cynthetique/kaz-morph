@@ -1,11 +1,12 @@
 use super::noun::{case_fits, noun_harmony, plural_fits, vowel_final};
 use super::suffixes::split_plural;
 use super::Analyzer;
+use crate::lexicon::CARDINALS;
 use crate::phonology::{self, ConsonantClass};
 use crate::types::{Case, Features, MorphAnalysis, Number, Pos, Possession};
 
 impl Analyzer {
-    pub(super) fn try_regular_pronoun(
+    pub(super) fn try_pronoun_or_numeral(
         &self,
         stem: &str,
         (poss, poss_ending): (Option<Possession>, &str),
@@ -13,19 +14,24 @@ impl Analyzer {
         results: &mut Vec<MorphAnalysis>,
     ) {
         for (lemma, plural) in split_plural(stem).into_iter().chain([(stem, "")]) {
-            if !matches!(lemma, "кім" | "не" | "ешкім" | "әркім" | "өз") {
-                continue;
-            }
             if plural.is_empty() && poss.is_none() && case.is_none() {
                 continue; // Direct lexicon lookup handles the bare form.
             }
+            let pos = if matches!(lemma, "кім" | "не" | "ешкім" | "әркім" | "өз") {
+                Pos::Pronoun
+            } else if CARDINALS.contains(&lemma) && (poss.is_none() || lemma == "бір") {
+                // The partitive бірі ‘one of them’ retains its possessor in the oblique cases.
+                Pos::Numeral
+            } else {
+                continue;
+            };
             if !plural.is_empty() && !plural_fits(lemma, plural) {
                 continue;
             }
             if !self
                 .lexicon
                 .lookup(lemma)
-                .is_some_and(|entries| entries.iter().any(|e| e.pos == Pos::Pronoun))
+                .is_some_and(|entries| entries.iter().any(|e| e.pos == pos))
             {
                 continue;
             }
@@ -66,7 +72,7 @@ impl Analyzer {
             }
             results.push(MorphAnalysis {
                 lemma: lemma.to_owned(),
-                pos: Pos::Pronoun,
+                pos,
                 features: Features {
                     case,
                     possession,
