@@ -30,6 +30,12 @@ impl Analyzer {
                 .chain(vowel_possessive(without_case).map(|(stem, person)| (stem, Some(person))));
             for (without_possession, poss) in after_poss {
                 let poss_ending = &without_case[without_possession.len()..];
+                self.try_pronoun_or_numeral(
+                    without_possession,
+                    (poss, poss_ending),
+                    (case, case_ending),
+                    results,
+                );
                 let required_harmony = if poss.is_some() {
                     let poss_harmony = phonology::vowel_group(poss_ending);
                     if vowel_final(without_possession) != poss_ending.starts_with(['м', 'ң', 'с'])
@@ -46,11 +52,8 @@ impl Analyzer {
                 };
                 let plural = split_plural(without_possession)
                     .filter(|(stem, ending)| {
-                        if poss.is_some() {
-                            poss_ending.starts_with(['ы', 'і']) && plural_fits(stem, ending)
-                        } else {
-                            phonology::is_valid_suffix(stem, ending)
-                        }
+                        (poss.is_none() || poss_ending.starts_with(['ы', 'і']))
+                            && plural_fits(stem, ending)
                     })
                     .map(|(stem, _)| (stem, Some(Number::Plural)));
                 for (stem, number) in plural.into_iter().chain([(without_possession, None)]) {
@@ -70,7 +73,7 @@ impl Analyzer {
                             || !regular_case
                             || poss_ending.starts_with(['м', 'ң'])
                             || !phonology::is_valid_suffix(without_possession, poss_ending)
-                            || !phonology::is_valid_suffix(stem, plural_ending));
+                            || (poss.is_some() && !phonology::is_valid_suffix(stem, plural_ending)));
                     let features = Features {
                         number,
                         case,
@@ -210,12 +213,15 @@ fn linking_vowel_lemma(stem: &str) -> Option<&str> {
     stem.strip_suffix('і').filter(|base| base.ends_with("кт"))
 }
 
-fn vowel_final(stem: &str) -> bool {
+pub(super) fn vowel_final(stem: &str) -> bool {
     stem.ends_with(|c| c == 'я' || (phonology::is_vowel(c) && !matches!(c, 'и' | 'у')))
 }
 
-fn noun_harmony(stem: &str) -> Option<phonology::VowelGroup> {
+pub(super) fn noun_harmony(stem: &str) -> Option<phonology::VowelGroup> {
     use phonology::VowelGroup::Back;
+    if stem == "елу" {
+        return Some(phonology::VowelGroup::Front); // елуге, елулер
+    }
     // Final у after a vowel is a glide: күйеу-і.
     let stem = stem
         .strip_suffix('у')
@@ -231,7 +237,7 @@ fn harmony_fits(stem: &str, ending: &str) -> bool {
     phonology::vowel_group(ending).is_none_or(|group| noun_harmony(stem) == Some(group))
 }
 
-fn plural_fits(stem: &str, ending: &str) -> bool {
+pub(super) fn plural_fits(stem: &str, ending: &str) -> bool {
     let initial = match stem.trim_end_matches('ь').chars().next_back() {
         Some('р' | 'й' | 'у' | 'и' | 'я') => 'л',
         Some(c) if phonology::is_vowel(c) => 'л',
@@ -242,7 +248,7 @@ fn plural_fits(stem: &str, ending: &str) -> bool {
     ending.starts_with(initial) && harmony_fits(stem, ending)
 }
 
-fn case_fits(poss: &str, ending: &str, case: Option<Case>, bare_vowel: bool) -> bool {
+pub(super) fn case_fits(poss: &str, ending: &str, case: Option<Case>, bare_vowel: bool) -> bool {
     let third = matches!(poss, "сы" | "сі" | "ы" | "і");
     let nasal = poss.ends_with(['м', 'ң']);
     let vowel = third || bare_vowel;

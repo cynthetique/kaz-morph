@@ -2,6 +2,12 @@ use std::collections::HashMap;
 
 use crate::types::Pos;
 
+pub(crate) const CARDINALS: &[&str] = &[
+    "нөл", "бір", "екі", "үш", "төрт", "бес", "алты", "жеті", "сегіз", "тоғыз",
+    "он", "жиырма", "отыз", "қырық", "елу", "алпыс", "жетпіс", "сексен", "тоқсан",
+    "жүз", "мың",
+];
+
 /// A single entry in the lexicon.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LexEntry {
@@ -181,6 +187,19 @@ impl Lexicon {
             ("өп", Pos::Verb),
             ("үрік", Pos::Verb),
             ("қап", Pos::Interjection),
+            ("бұл", Pos::Pronoun),
+            ("сол", Pos::Pronoun),
+            ("осы", Pos::Pronoun),
+            ("мына", Pos::Pronoun),
+            ("ана", Pos::Pronoun),
+            ("мынау", Pos::Pronoun),
+            ("анау", Pos::Pronoun),
+            ("кім", Pos::Pronoun),
+            ("ешкім", Pos::Pronoun),
+            ("әркім", Pos::Pronoun),
+            ("не", Pos::Conjunction),
+            ("не", Pos::Pronoun),
+            ("өз", Pos::Pronoun),
             ("және", Pos::Conjunction),
             ("бірақ", Pos::Conjunction),
             ("немесе", Pos::Conjunction),
@@ -189,7 +208,10 @@ impl Lexicon {
             ("соң", Pos::Postposition),
             ("мен", Pos::Conjunction),
             ("мен", Pos::Postposition),
-        ] {
+        ]
+        .into_iter()
+        .chain(CARDINALS.iter().map(|&lemma| (lemma, Pos::Numeral)))
+        {
             let known = self
                 .lookup(lemma)
                 .is_some_and(|entries| entries.iter().any(|entry| entry.pos == pos));
@@ -271,7 +293,7 @@ mod tests {
 
     #[test]
     fn multiple_pos() {
-        let mut lex = Lexicon::built_in();
+        let mut lex = Lexicon::new();
         // жүз — и существительное (лицо), и числительное (сто)
         lex.insert("жүз", Pos::Noun);
         lex.insert("жүз", Pos::Numeral);

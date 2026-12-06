@@ -1,16 +1,22 @@
 mod noun;
+mod nominal;
 mod verb;
 mod present_future;
 mod adjective;
 mod converb;
 mod context;
 mod derivation;
+mod pronoun;
 mod verbal_noun;
 mod suffixes;
 
 use crate::irregular;
 use crate::lexicon::Lexicon;
 use crate::types::*;
+use std::sync::LazyLock;
+
+static IRREGULAR_FORMS: LazyLock<Vec<irregular::IrregularForm>> =
+    LazyLock::new(irregular::irregular_forms);
 
 pub struct Analyzer {
     lexicon: Lexicon,
@@ -67,6 +73,8 @@ impl Analyzer {
                     },
                     score: match e.pos {
                         Pos::Conjunction | Pos::Postposition => self.function_word_score,
+                        // не can also be the conjunction ‘or’.
+                        Pos::Pronoun if word == "не" => self.function_word_score,
                         _ => 1.0,
                     },
                 });
@@ -81,6 +89,7 @@ impl Analyzer {
 
         // 4. Adjective (bare or substantivized)
         self.try_adjective(&word, &mut results);
+        self.try_demonstrative(&word, &mut results);
 
         // 5. Adverbs
         if let Some(entries) = self.lexicon.lookup(&word) {
@@ -98,12 +107,12 @@ impl Analyzer {
         }
 
         // 6. Irregular forms
-        for form in irregular::irregular_forms() {
+        for form in IRREGULAR_FORMS.iter() {
             if word == form.surface {
                 results.push(MorphAnalysis {
                     lemma: form.lemma.to_string(),
                     pos: form.pos,
-                    features: form.features,
+                    features: form.features.clone(),
                     derivation: None,
                     score: 1.0,
                 });
