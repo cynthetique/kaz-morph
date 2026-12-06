@@ -257,6 +257,28 @@ fn voiced_stem_plural() {
 }
 
 #[test]
+fn noun_plurals_follow_the_final_sound_of_the_stem() {
+    let a = analyzer();
+    for (lemma, valid, invalid) in [
+        ("бала", "балалар", "баладар"),
+        ("үй", "үйлерде", "үйдерде"),
+        ("жер", "жерлер", "жердер"),
+        ("тау", "таулар", "таудар"),
+        ("адам", "адамдар", "адамлар"),
+        ("жол", "жолдар", "жоллар"),
+        ("кітап", "кітаптар", "кітапдар"),
+    ] {
+        let has_plural = |word: &str| {
+            a.analyze(word).iter().any(|r| {
+                r.lemma == lemma && r.pos == Pos::Noun && r.features.number == Some(Number::Plural)
+            })
+        };
+        assert!(has_plural(valid), "{valid}");
+        assert!(!has_plural(invalid), "{invalid}");
+    }
+}
+
+#[test]
 fn book_dative() {
     let r = first_noun("кітапқа");
     assert_eq!(r.lemma, "кітап");

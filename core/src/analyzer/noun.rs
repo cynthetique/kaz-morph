@@ -52,11 +52,8 @@ impl Analyzer {
                 };
                 let plural = split_plural(without_possession)
                     .filter(|(stem, ending)| {
-                        if poss.is_some() {
-                            poss_ending.starts_with(['ы', 'і']) && plural_fits(stem, ending)
-                        } else {
-                            phonology::is_valid_suffix(stem, ending)
-                        }
+                        (poss.is_none() || poss_ending.starts_with(['ы', 'і']))
+                            && plural_fits(stem, ending)
                     })
                     .map(|(stem, _)| (stem, Some(Number::Plural)));
                 for (stem, number) in plural.into_iter().chain([(without_possession, None)]) {
@@ -76,7 +73,7 @@ impl Analyzer {
                             || !regular_case
                             || poss_ending.starts_with(['м', 'ң'])
                             || !phonology::is_valid_suffix(without_possession, poss_ending)
-                            || !phonology::is_valid_suffix(stem, plural_ending));
+                            || (poss.is_some() && !phonology::is_valid_suffix(stem, plural_ending)));
                     let features = Features {
                         number,
                         case,
