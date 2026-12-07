@@ -1,4 +1,6 @@
-use kaz_morph::{lexicon::Lexicon, Analyzer, Case, Features, Pos, VerbForm, Voice};
+use kaz_morph::{
+    lexicon::Lexicon, Analyzer, Case, Features, Number, Pos, Possession, VerbForm, Voice,
+};
 
 fn verbal_noun(case: Option<Case>) -> Features {
     Features {
@@ -106,6 +108,199 @@ fn vowel_drop_requires_the_restored_lexeme() {
             "{word}"
         );
     }
+}
+
+#[test]
+fn all_cases_follow_the_harmony_of_the_recovered_verb() {
+    use Case::{Ablative, Accusative, Dative, Genitive, Instrumental, Locative};
+    let lex = Lexicon::from_tsv("кел\tVerb\nбар\tVerb\nсүй\tVerb\nқой\tVerb");
+    for a in [Analyzer::with_lexicon(lex), Analyzer::full()] {
+        for (lemma, forms) in [
+            (
+                "кел",
+                [
+                    "келудің",
+                    "келуге",
+                    "келуді",
+                    "келуде",
+                    "келуден",
+                    "келумен",
+                ],
+            ),
+            (
+                "бар",
+                [
+                    "барудың",
+                    "баруға",
+                    "баруды",
+                    "баруда",
+                    "барудан",
+                    "барумен",
+                ],
+            ),
+            (
+                "сүй",
+                ["сүюдің", "сүюге", "сүюді", "сүюде", "сүюден", "сүюмен"],
+            ),
+            (
+                "қой",
+                ["қоюдың", "қоюға", "қоюды", "қоюда", "қоюдан", "қоюмен"],
+            ),
+        ] {
+            for (case, word) in [
+                Genitive,
+                Dative,
+                Accusative,
+                Locative,
+                Ablative,
+                Instrumental,
+            ]
+            .into_iter()
+            .zip(forms)
+            {
+                assert!(
+                    has_reading(&a, word, lemma, Pos::Verb, &verbal_noun(Some(case))),
+                    "{word}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_possessed_verbal_noun_keeps_its_case_and_verb_features() {
+    use Case::{Ablative, Accusative, Dative, Genitive, Instrumental, Locative};
+    use Possession::{P1Pl, P1Sg, P2Sg, P2SgFormal, P3Sg};
+    let a = Analyzer::full();
+    for (word, lemma, number, poss, case) in [
+        ("келуім", "кел", None, Some(P1Sg), None),
+        ("келуіме", "кел", None, Some(P1Sg), Some(Dative)),
+        ("оқуыңды", "оқы", None, Some(P2Sg), Some(Accusative)),
+        ("жоюына", "жой", None, Some(P3Sg), Some(Dative)),
+        ("қиюында", "қи", None, Some(P3Sg), Some(Locative)),
+        ("киюінің", "ки", None, Some(P3Sg), Some(Genitive)),
+        (
+            "сүюіңізбен",
+            "сүй",
+            None,
+            Some(P2SgFormal),
+            Some(Instrumental),
+        ),
+        ("жабуын", "жап", None, Some(P3Sg), Some(Accusative)),
+        ("жаууын", "жау", None, Some(P3Sg), Some(Accusative)),
+        (
+            "келулерімізден",
+            "кел",
+            Some(Number::Plural),
+            Some(P1Pl),
+            Some(Ablative),
+        ),
+        (
+            "сүюлерін",
+            "сүй",
+            Some(Number::Plural),
+            Some(P3Sg),
+            Some(Accusative),
+        ),
+        (
+            "барулардың",
+            "бар",
+            Some(Number::Plural),
+            None,
+            Some(Genitive),
+        ),
+    ] {
+        let expected = Features {
+            number,
+            possession: poss,
+            ..verbal_noun(case)
+        };
+        assert!(
+            has_reading(&a, word, lemma, Pos::Verb, &expected),
+            "{word} {:?}",
+            a.analyze(word)
+        );
+    }
+    let passive_negative = Features {
+        voice: Some(Voice::Passive),
+        negation: true,
+        possession: Some(P3Sg),
+        ..verbal_noun(Some(Ablative))
+    };
+    assert!(has_reading(
+        &a,
+        "жазылмауынан",
+        "жаз",
+        Pos::Verb,
+        &passive_negative
+    ));
+    let lexical = a.analyze("барудың");
+    assert!(lexical
+        .iter()
+        .any(|r| r.lemma == "бару" && r.pos == Pos::Noun));
+    assert!(lexical
+        .iter()
+        .any(|r| r.lemma == "бар" && r.features.verb_form == Some(VerbForm::VerbalNoun)));
+}
+
+#[test]
+fn declined_forms_reject_wrong_glide_endings_and_crossed_lemmas() {
+    let a = Analyzer::full();
+    for (word, lemma) in [
+        ("келуның", "кел"),
+        ("келунен", "кел"),
+        ("келуні", "кел"),
+        ("келупен", "кел"),
+        ("баруден", "бар"),
+        ("қиюдің", "қи"),
+        ("киюдың", "ки"),
+        ("сүюым", "сүй"),
+        ("келусі", "кел"),
+        ("келуімне", "кел"),
+        ("келуімізпен", "кел"),
+        ("келудар", "кел"),
+        ("келулерымызға", "кел"),
+        ("келуімніңде", "кел"),
+        ("жапудың", "жап"),
+        ("жаууын", "жап"),
+        ("жабуын", "жау"),
+        ("оқыудың", "оқы"),
+        ("сүйудің", "сүй"),
+    ] {
+        assert!(
+            !a.analyze(word).iter().any(|r| r.pos == Pos::Verb
+                && r.lemma == lemma
+                && r.features.verb_form == Some(VerbForm::VerbalNoun)),
+            "{word} / {lemma}"
+        );
+    }
+    let nouns_only = Analyzer::with_lexicon(Lexicon::from_tsv("келу\tNoun"));
+    assert!(nouns_only
+        .analyze("келудің")
+        .iter()
+        .all(|r| r.pos != Pos::Verb));
+}
+
+#[test]
+fn nominal_and_progressive_homographs_keep_their_readings() {
+    let a = Analyzer::full();
+    let readings = a.analyze("оқуын");
+    assert_eq!(
+        (readings[0].lemma.as_str(), readings[0].pos),
+        ("оқу", Pos::Noun)
+    );
+    assert!(readings.iter().any(|r| r.lemma == "оқы"
+        && r.features.verb_form == Some(VerbForm::VerbalNoun)
+        && r.features.case == Some(Case::Accusative)
+        && r.features.possession == Some(Possession::P3Sg)));
+    let readings = a.analyze("келуде");
+    assert!(readings.iter().any(
+        |r| r.lemma == "кел" && r.features.tense == Some(kaz_morph::Tense::PresentProgressive)
+    ));
+    assert!(readings.iter().any(|r| r.lemma == "кел"
+        && r.features.verb_form == Some(VerbForm::VerbalNoun)
+        && r.features.case == Some(Case::Locative)
+        && r.features.tense.is_none()));
 }
 
 #[test]

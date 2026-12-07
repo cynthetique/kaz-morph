@@ -45,7 +45,7 @@ impl Analyzer {
         // Deverbal -ушы/-уші has a separate analysis (оқы → оқушы).
         if base.ends_with(['у', 'ю']) {
             let mut verbal_nouns = Vec::new();
-            self.try_verbal_noun(base, &mut verbal_nouns);
+            self.try_verbal_noun(base, super::nominal::Declension::default(), &mut verbal_nouns);
             if !verbal_nouns.is_empty() {
                 return None;
             }

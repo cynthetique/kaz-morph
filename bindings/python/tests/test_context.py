@@ -14,6 +14,19 @@ def fields(readings):
 
 
 class ContextTests(unittest.TestCase):
+    def test_nonfinite_forms_and_nominal_case(self):
+        analyzer = Analyzer.full()
+        for word, form, case in [
+            ("келетін", "HabitualParticiple", None),
+            ("келудің", "VerbalNoun", "Genitive"),
+        ]:
+            with self.subTest(word=word):
+                reading = analyzer.analyze(word)[0]
+                self.assertEqual(
+                    (reading.lemma, reading.pos, reading.verb_form, reading.case),
+                    ("кел", "Verb", form, case),
+                )
+
     def test_agent_noun_exposes_its_base_and_suffix(self):
         analyzer = Analyzer.full()
         readings, punctuation = analyzer.analyze_tokens(["жұмысшыға", "."])

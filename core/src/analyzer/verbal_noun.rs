@@ -1,22 +1,25 @@
+use super::nominal::Declension;
 use super::suffixes::{stems_before_vowel, verb_harmony, VOWEL_DROP};
 use super::Analyzer;
-use crate::phonology::VowelGroup;
-use crate::types::{Case, Features, MorphAnalysis, VerbForm};
+use crate::types::{Features, MorphAnalysis, VerbForm};
 
 impl Analyzer {
-    pub(super) fn try_verbal_noun(&self, word: &str, results: &mut Vec<MorphAnalysis>) {
-        let (form, dative) = [("ға", VowelGroup::Back), ("ге", VowelGroup::Front)]
-            .into_iter()
-            .find_map(|(ending, harmony)| {
-                word.strip_suffix(ending).map(|base| (base, Some(harmony)))
-            })
-            .unwrap_or((word, None));
+    pub(super) fn try_verbal_noun(
+        &self,
+        form: &str,
+        endings: Declension<'_>,
+        results: &mut Vec<MorphAnalysis>,
+    ) {
+        let harmony = endings.required_harmony();
+        // Both -у and -ю end in a glide. The verb determines the suffix vowel: киюдің, қиюдың.
+        if !endings.fits("у", harmony) {
+            return;
+        }
         let features = Features {
-            case: dative.map(|_| Case::Dative),
             verb_form: Some(VerbForm::VerbalNoun),
-            ..Features::default()
+            ..endings.features()
         };
-        let agrees = |stem: &str| dative.is_none() || verb_harmony(stem) == dative;
+        let agrees = |stem: &str| harmony.is_none() || verb_harmony(stem) == harmony;
         let add_lexeme = |lemma: &str, out: &mut Vec<MorphAnalysis>| {
             if agrees(lemma) {
                 self.push_verb_reading(lemma, &features, out);

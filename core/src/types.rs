@@ -73,6 +73,7 @@ pub enum VerbForm {
     PastParticiple,
     Converb,           // барып, сөйлеп
     VerbalNoun,        // бару, келуге
+    HabitualParticiple, // келетін, сөйлейтін
 }
 
 /// Grammatical mood expressed by an explicit marker.

@@ -13,11 +13,6 @@ pub(super) fn split_plural(word: &str) -> Option<(&str, &str)> {
     })
 }
 
-fn strip_nominal_suffix<'a>(word: &'a str, suffix: &str) -> Option<&'a str> {
-    let stem = word.strip_suffix(suffix)?;
-    (!stem.is_empty() && phonology::is_valid_suffix(stem, suffix)).then_some(stem)
-}
-
 pub(super) fn case_stems(word: &str) -> impl Iterator<Item = (&str, Case)> {
     const ENDINGS: &[(&[&str], Case)] = &[
         (&["менен", "бенен", "пенен"], Case::Instrumental),
@@ -47,10 +42,6 @@ fn split_endings<'a, T: Copy + 'static>(
 pub(super) fn strip_plural(word: &str) -> Option<&str> {
     let (stem, ending) = split_plural(word)?;
     phonology::is_valid_suffix(stem, ending).then_some(stem)
-}
-
-pub(super) fn strip_locative(word: &str) -> Option<&str> {
-    LOCATIVE.iter().find_map(|s| strip_nominal_suffix(word, s))
 }
 
 /// Case allomorphs licensed only by a preceding possessive ending.
