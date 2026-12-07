@@ -1,5 +1,6 @@
 use super::{
     derivation::split_agent_suffix,
+    nominal::Declension,
     suffixes::{
         case_stems, devoiced_stem, possessive_stems, split_plural, stems_before_vowel,
         strip_possessed_case,
@@ -11,7 +12,12 @@ use crate::types::*;
 use std::borrow::Cow;
 
 impl Analyzer {
-    pub(super) fn try_noun(&self, word: &str, results: &mut Vec<MorphAnalysis>) {
+    pub(super) fn try_nominals(
+        &self,
+        word: &str,
+        results: &mut Vec<MorphAnalysis>,
+        nonfinite: &mut Vec<MorphAnalysis>,
+    ) {
         let cases = case_stems(word)
             .map(|(stem, case)| (stem, Some(case), false))
             .chain([(word, None, false)]);
@@ -30,12 +36,16 @@ impl Analyzer {
                 .chain(vowel_possessive(without_case).map(|(stem, person)| (stem, Some(person))));
             for (without_possession, poss) in after_poss {
                 let poss_ending = &without_case[without_possession.len()..];
-                self.try_pronoun_or_numeral(
-                    without_possession,
-                    (poss, poss_ending),
-                    (case, case_ending),
-                    results,
-                );
+                let plural_split = split_plural(without_possession);
+                for (base, plural) in plural_split.into_iter().chain([(without_possession, "")]) {
+                    let endings = Declension {
+                        plural,
+                        possessive: (poss, poss_ending),
+                        case: (case, case_ending),
+                    };
+                    self.try_pronoun_or_numeral(base, endings, results);
+                    self.try_participle(base, endings, nonfinite);
+                }
                 let required_harmony = if poss.is_some() {
                     let poss_harmony = phonology::vowel_group(poss_ending);
                     if vowel_final(without_possession) != poss_ending.starts_with(['м', 'ң', 'с'])
@@ -50,7 +60,7 @@ impl Analyzer {
                 } else {
                     None
                 };
-                let plural = split_plural(without_possession)
+                let plural = plural_split
                     .filter(|(stem, ending)| {
                         (poss.is_none() || poss_ending.starts_with(['ы', 'і']))
                             && plural_fits(stem, ending)
@@ -237,15 +247,18 @@ fn harmony_fits(stem: &str, ending: &str) -> bool {
     phonology::vowel_group(ending).is_none_or(|group| noun_harmony(stem) == Some(group))
 }
 
-pub(super) fn plural_fits(stem: &str, ending: &str) -> bool {
-    let initial = match stem.trim_end_matches('ь').chars().next_back() {
+pub(super) fn plural_initial(stem: &str) -> Option<char> {
+    Some(match stem.trim_end_matches('ь').chars().next_back() {
         Some('р' | 'й' | 'у' | 'и' | 'я') => 'л',
         Some(c) if phonology::is_vowel(c) => 'л',
         Some('л' | 'м' | 'н' | 'ң' | 'з' | 'ж') => 'д',
         Some(_) => 'т',
-        None => return false,
-    };
-    ending.starts_with(initial) && harmony_fits(stem, ending)
+        None => return None,
+    })
+}
+
+fn plural_fits(stem: &str, ending: &str) -> bool {
+    plural_initial(stem).is_some_and(|c| ending.starts_with(c)) && harmony_fits(stem, ending)
 }
 
 pub(super) fn case_fits(poss: &str, ending: &str, case: Option<Case>, bare_vowel: bool) -> bool {

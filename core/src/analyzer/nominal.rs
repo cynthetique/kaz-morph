@@ -1,88 +1,123 @@
-use super::noun::{case_fits, noun_harmony, plural_fits, vowel_final};
-use super::suffixes::split_plural;
+use super::noun::{case_fits, noun_harmony, plural_initial, vowel_final};
 use super::Analyzer;
 use crate::lexicon::CARDINALS;
-use crate::phonology::{self, ConsonantClass};
+use crate::phonology::{self, ConsonantClass, VowelGroup};
 use crate::types::{Case, Features, MorphAnalysis, Number, Pos, Possession};
+
+/// The endings stripped from a substantivized word, in surface order.
+#[derive(Clone, Copy)]
+pub(super) struct Declension<'a> {
+    pub(super) plural: &'a str,
+    pub(super) possessive: (Option<Possession>, &'a str),
+    pub(super) case: (Option<Case>, &'a str),
+}
+
+impl Declension<'_> {
+    pub(super) fn features(self) -> Features {
+        Features {
+            number: (!self.plural.is_empty()).then_some(Number::Plural),
+            possession: self.possessive.0,
+            case: self.case.0,
+            ..Features::default()
+        }
+    }
+
+    pub(super) fn fits(self, base: &str, harmony: Option<VowelGroup>) -> bool {
+        let (poss, poss_ending) = self.possessive;
+        let (case, case_ending) = self.case;
+        let agrees =
+            |ending: &str| phonology::vowel_group(ending).is_none_or(|g| Some(g) == harmony);
+        let stem = if self.plural.is_empty() {
+            base
+        } else {
+            if !plural_initial(base).is_some_and(|c| self.plural.starts_with(c))
+                || !agrees(self.plural)
+            {
+                return false;
+            }
+            self.plural
+        };
+        if poss.is_some()
+            && (vowel_final(stem) != poss_ending.starts_with(['м', 'ң', 'с'])
+                || poss_ending.contains(['ұ', 'ү'])
+                || !agrees(poss_ending))
+        {
+            return false;
+        }
+        let Some(c) = case else { return true };
+        if c != Case::Instrumental && !agrees(case_ending) {
+            return false;
+        }
+        if poss.is_some() {
+            case_fits(poss_ending, case_ending, case, false)
+        } else {
+            plain_case_fits(stem, case_ending, c)
+        }
+    }
+}
 
 impl Analyzer {
     pub(super) fn try_pronoun_or_numeral(
         &self,
-        stem: &str,
-        (poss, poss_ending): (Option<Possession>, &str),
-        (case, case_ending): (Option<Case>, &str),
+        lemma: &str,
+        endings: Declension<'_>,
         results: &mut Vec<MorphAnalysis>,
     ) {
-        for (lemma, plural) in split_plural(stem).into_iter().chain([(stem, "")]) {
-            if plural.is_empty() && poss.is_none() && case.is_none() {
-                continue; // Direct lexicon lookup handles the bare form.
-            }
-            let pos = if matches!(lemma, "кім" | "не" | "ешкім" | "әркім" | "өз") {
-                Pos::Pronoun
-            } else if CARDINALS.contains(&lemma) && (poss.is_none() || lemma == "бір") {
-                // The partitive бірі ‘one of them’ retains its possessor in the oblique cases.
-                Pos::Numeral
-            } else {
-                continue;
-            };
-            if !plural.is_empty() && !plural_fits(lemma, plural) {
-                continue;
-            }
-            if !self
-                .lexicon
-                .lookup(lemma)
-                .is_some_and(|entries| entries.iter().any(|e| e.pos == pos))
-            {
-                continue;
-            }
-            let possession = if lemma == "өз" {
-                let Some(person) = poss else { continue };
-                match (plural.is_empty(), person) {
-                    (true, _) | (false, Possession::P1Pl) => Some(person),
-                    (false, Possession::P2Sg) => Some(Possession::P2Pl),
-                    (false, Possession::P2SgFormal) => Some(Possession::P2PlFormal),
-                    (false, Possession::P3Sg) => Some(Possession::P3Pl),
-                    _ => continue,
-                }
-            } else {
-                poss
-            };
-            let harmony = noun_harmony(lemma);
-            if poss.is_some()
-                && (vowel_final(stem) != poss_ending.starts_with(['м', 'ң', 'с'])
-                    || poss_ending.contains(['ұ', 'ү'])
-                    || phonology::vowel_group(poss_ending).is_some_and(|g| Some(g) != harmony))
-            {
-                continue;
-            }
-            if let Some(c) = case {
-                if c != Case::Instrumental
-                    && phonology::vowel_group(case_ending).is_some_and(|g| Some(g) != harmony)
-                {
-                    continue;
-                }
-                let allowed = if poss.is_some() {
-                    case_fits(poss_ending, case_ending, case, false)
-                } else {
-                    plain_case_fits(stem, case_ending, c)
-                };
-                if !allowed {
-                    continue;
-                }
-            }
-            results.push(MorphAnalysis {
-                lemma: lemma.to_owned(),
-                pos,
-                features: Features {
-                    case,
-                    possession,
-                    number: (!plural.is_empty()).then_some(Number::Plural),
-                    ..Features::default()
-                },
-                derivation: None,
-                score: 0.35,
+        let poss = endings.possessive.0;
+        if endings.plural.is_empty() && poss.is_none() && endings.case.0.is_none() {
+            return; // Direct lexicon lookup handles the bare form.
+        }
+        let pos = if matches!(lemma, "кім" | "не" | "ешкім" | "әркім" | "өз") {
+            Pos::Pronoun
+        } else if CARDINALS.contains(&lemma) && (poss.is_none() || lemma == "бір") {
+            Pos::Numeral
+        } else {
+            return;
+        };
+        if !self
+            .lexicon
+            .lookup(lemma)
+            .is_some_and(|entries| entries.iter().any(|e| e.pos == pos))
+            || !endings.fits(lemma, noun_harmony(lemma))
+        {
+            return;
+        }
+        let mut features = endings.features();
+        if lemma == "өз" {
+            let Some(person) = poss else { return };
+            features.possession = Some(match (endings.plural.is_empty(), person) {
+                (true, _) | (false, Possession::P1Pl) => person,
+                (false, Possession::P2Sg) => Possession::P2Pl,
+                (false, Possession::P2SgFormal) => Possession::P2PlFormal,
+                (false, Possession::P3Sg) => Possession::P3Pl,
+                _ => return,
             });
         }
+        results.push(MorphAnalysis {
+            lemma: lemma.to_owned(),
+            pos,
+            features,
+            derivation: None,
+            score: 0.35,
+        });
+    }
+}
+
+pub(super) fn append_verbs(results: &mut Vec<MorphAnalysis>, verbs: Vec<MorphAnalysis>) {
+    let preceding = results.len();
+    for mut verb in verbs {
+        // қанат-ы-н ‘its wing’ and қан-а-тын have different case boundaries.
+        // Keep the nominal reading first until context can settle the ambiguity.
+        let competing = results[..preceding].iter().filter(|r| {
+            matches!(r.pos, Pos::Conjunction | Pos::Postposition)
+                || (r.pos == Pos::Noun
+                    && r.features.case.is_some()
+                    && r.features.case != verb.features.case)
+        });
+        if let Some(score) = competing.map(|r| r.score).max_by(f32::total_cmp) {
+            verb.score = verb.score.min(score);
+        }
+        results.push(verb);
     }
 }
 

@@ -1,5 +1,6 @@
 mod noun;
 mod nominal;
+mod participle;
 mod verb;
 mod present_future;
 mod adjective;
@@ -81,11 +82,14 @@ impl Analyzer {
             }
         }
 
-        // 2. Noun suffix stripping
-        self.try_noun(&word, &mut results);
+        // Nouns and substantivized verbs share their nominal endings.
+        let mut nonfinite = Vec::new();
+        self.try_nominals(&word, &mut results, &mut nonfinite);
 
         // 3. Verb suffix stripping
         self.try_verb(&word, &mut results);
+        // Барған also has a finite reading with the same score.
+        nominal::append_verbs(&mut results, nonfinite);
 
         // 4. Adjective (bare or substantivized)
         self.try_adjective(&word, &mut results);

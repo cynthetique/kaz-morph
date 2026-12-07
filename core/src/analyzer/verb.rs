@@ -1,7 +1,4 @@
-use super::suffixes::{
-    long_person_endings, stems_before_vowel, strip_gan, strip_locative, strip_negation,
-    strip_plural,
-};
+use super::suffixes::{long_person_endings, stems_before_vowel, strip_gan, strip_negation};
 use super::Analyzer;
 use crate::{phonology, types::*};
 
@@ -44,24 +41,8 @@ impl Analyzer {
                 );
             }
         }
-        self.try_past_participle(word, results);
         self.try_converb(word, results);
         self.try_verbal_noun(word, results);
-    }
-
-    fn try_past_participle(&self, word: &str, results: &mut Vec<MorphAnalysis>) {
-        let before_locative = strip_locative(word);
-        let before_case = before_locative.unwrap_or(word);
-        let before_plural = strip_plural(before_case);
-        if let Some(stem) = strip_gan(before_plural.unwrap_or(before_case)) {
-            let features = Features {
-                number: before_plural.map(|_| Number::Plural),
-                case: before_locative.map(|_| Case::Locative),
-                verb_form: Some(VerbForm::PastParticiple),
-                ..Features::default()
-            };
-            self.try_verb_stem(stem, false, &features, results);
-        }
     }
 
     fn try_short_agreement(&self, word: &str, results: &mut Vec<MorphAnalysis>) {
