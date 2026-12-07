@@ -42,7 +42,6 @@ impl Analyzer {
             }
         }
         self.try_converb(word, results);
-        self.try_verbal_noun(word, results);
     }
 
     fn try_short_agreement(&self, word: &str, results: &mut Vec<MorphAnalysis>) {

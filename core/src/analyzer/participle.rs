@@ -9,9 +9,6 @@ impl Analyzer {
         endings: Declension<'_>,
         results: &mut Vec<MorphAnalysis>,
     ) {
-        if !form.ends_with('н') {
-            return;
-        }
         let (stem, kind, harmony) = if let Some(converb) = form.strip_suffix("тын") {
             (
                 converb,

@@ -2,10 +2,10 @@ use super::noun::{case_fits, noun_harmony, plural_initial, vowel_final};
 use super::Analyzer;
 use crate::lexicon::CARDINALS;
 use crate::phonology::{self, ConsonantClass, VowelGroup};
-use crate::types::{Case, Features, MorphAnalysis, Number, Pos, Possession};
+use crate::types::{Case, Features, MorphAnalysis, Number, Pos, Possession, VerbForm};
 
 /// The endings stripped from a substantivized word, in surface order.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 pub(super) struct Declension<'a> {
     pub(super) plural: &'a str,
     pub(super) possessive: (Option<Possession>, &'a str),
@@ -13,6 +13,17 @@ pub(super) struct Declension<'a> {
 }
 
 impl Declension<'_> {
+    pub(super) fn required_harmony(self) -> Option<VowelGroup> {
+        let case_ending = if self.case.0 == Some(Case::Instrumental) {
+            ""
+        } else {
+            self.case.1
+        };
+        [self.plural, self.possessive.1, case_ending]
+            .into_iter()
+            .find_map(phonology::vowel_group)
+    }
+
     pub(super) fn features(self) -> Features {
         Features {
             number: (!self.plural.is_empty()).then_some(Number::Plural),
@@ -106,13 +117,20 @@ impl Analyzer {
 pub(super) fn append_verbs(results: &mut Vec<MorphAnalysis>, verbs: Vec<MorphAnalysis>) {
     let preceding = results.len();
     for mut verb in verbs {
+        // Keep bare verbal nouns and their dative complements at their established rank.
+        // Other endings are also productive on lexical nouns such as оқу 'education'.
+        let f = &verb.features;
+        let declined_action_noun = f.verb_form == Some(VerbForm::VerbalNoun)
+            && (f.possession.is_some()
+                || f.number.is_some()
+                || !matches!(f.case, None | Some(Case::Dative)));
         // қанат-ы-н ‘its wing’ and қан-а-тын have different case boundaries.
         // Keep the nominal reading first until context can settle the ambiguity.
         let competing = results[..preceding].iter().filter(|r| {
             matches!(r.pos, Pos::Conjunction | Pos::Postposition)
                 || (r.pos == Pos::Noun
-                    && r.features.case.is_some()
-                    && r.features.case != verb.features.case)
+                    && (declined_action_noun
+                        || (r.features.case.is_some() && r.features.case != f.case)))
         });
         if let Some(score) = competing.map(|r| r.score).max_by(f32::total_cmp) {
             verb.score = verb.score.min(score);

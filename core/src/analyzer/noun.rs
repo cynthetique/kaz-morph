@@ -44,7 +44,11 @@ impl Analyzer {
                         case: (case, case_ending),
                     };
                     self.try_pronoun_or_numeral(base, endings, results);
-                    self.try_participle(base, endings, nonfinite);
+                    match base.chars().next_back() {
+                        Some('н') => self.try_participle(base, endings, nonfinite),
+                        Some('у' | 'ю') => self.try_verbal_noun(base, endings, nonfinite),
+                        _ => {}
+                    }
                 }
                 let required_harmony = if poss.is_some() {
                     let poss_harmony = phonology::vowel_group(poss_ending);
