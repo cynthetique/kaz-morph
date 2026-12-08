@@ -1,6 +1,17 @@
-use std::collections::HashMap;
+mod verb_stems;
+
+pub use verb_stems::Transitivity;
+pub(crate) use verb_stems::StemUse;
+use std::{borrow::Cow, collections::HashMap, sync::LazyLock};
+use verb_stems::VerbStems;
 
 use crate::types::Pos;
+
+static PACKAGED_VERBS: LazyLock<VerbStems> = LazyLock::new(|| {
+    let mut stems = VerbStems::default();
+    stems.extend(include_str!("../data/verb_stems.tsv"));
+    stems
+});
 
 pub(crate) const CARDINALS: &[&str] = &[
     "нөл", "бір", "екі", "үш", "төрт", "бес", "алты", "жеті", "сегіз", "тоғыз",
@@ -23,6 +34,8 @@ pub struct LexEntry {
 #[derive(Debug, Clone)]
 pub struct Lexicon {
     entries: HashMap<String, Vec<LexEntry>>,
+    verb_stems: Cow<'static, VerbStems>,
+    full_verb_inventory: bool,
 }
 
 impl Lexicon {
@@ -30,6 +43,8 @@ impl Lexicon {
     pub fn new() -> Self {
         Self {
             entries: HashMap::new(),
+            verb_stems: Cow::Owned(VerbStems::default()),
+            full_verb_inventory: false,
         }
     }
 
@@ -47,6 +62,41 @@ impl Lexicon {
     /// Look up all entries for a given stem.
     pub fn lookup(&self, stem: &str) -> Option<&[LexEntry]> {
         self.entries.get(stem).map(Vec::as_slice)
+    }
+
+    /// Annotate verb entries with lemma, surface stem and continuation class, separated by tabs.
+    /// A `V-TV-PASS` stem supplies a passive reading. A `before-vowel` spelling is used only
+    /// before a vowel, and `causative` licenses a lexical causative. The lemma/POS TSV stays valid.
+    pub fn add_verb_stems(&mut self, data: &str) {
+        self.verb_stems.to_mut().extend(data);
+    }
+
+    /// A verb can occur in both transitive and intransitive senses.
+    pub fn transitivity(&self, lemma: &str) -> Option<Transitivity> {
+        let info = self.verb_stems.classes.get(lemma)?;
+        (self.full_verb_inventory || self.has_verb(lemma)).then_some(info.transitivity)
+    }
+
+    pub(crate) fn has_verb(&self, lemma: &str) -> bool {
+        self.lookup(lemma).is_some_and(|entries| entries.iter().any(|e| e.pos == Pos::Verb))
+    }
+
+    pub(crate) fn verb_variants(&self, surface: &str, kind: StemUse) -> impl Iterator<Item = &str> {
+        // The old two-column dictionary already supported де → делін.
+        let fallback = (kind == StemUse::Passive && surface == "делін" && self.has_verb("де"))
+            .then_some("де");
+        self.verb_stems.variants(surface, kind)
+            .filter(move |&lemma| Some(lemma) != fallback && (self.full_verb_inventory || self.has_verb(lemma)))
+            .chain(fallback)
+    }
+
+    pub(crate) fn include_full_verb_inventory(&mut self) {
+        for (lemma, class) in &PACKAGED_VERBS.classes {
+            if class.has_lexical_stem && !self.has_verb(lemma) {
+                self.insert(lemma, Pos::Verb);
+            }
+        }
+        self.full_verb_inventory = true;
     }
 
     /// Number of unique stem forms.
@@ -130,7 +180,7 @@ impl Lexicon {
             "тұр",   // стоять
             "жат",   // лежать
             "бол", "жап", "жау", "кеп", "істе", "қал", "қап", "қорық", "қыл",
-            "сал", "сеп", "сөйле", "тан", "таны", "тап", "теп", "шап",
+            "сал", "сеп", "сөйле", "тан", "таны", "тап", "теп", "шап", "жу",
         ];
         for stem in verbs {
             lex.insert(stem, Pos::Verb);
@@ -181,6 +231,7 @@ impl Lexicon {
     }
 
     pub(crate) fn add_supplement(&mut self) {
+        self.verb_stems = Cow::Borrowed(&PACKAGED_VERBS);
         for (lemma, pos) in [
             ("де", Pos::Verb),
             ("оп", Pos::Verb),

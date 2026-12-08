@@ -53,6 +53,7 @@ impl Analyzer {
         }
 
         lexicon.add_supplement();
+        lexicon.include_full_verb_inventory();
         Self::packaged(lexicon)
     }
 

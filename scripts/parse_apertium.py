@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 #Parse apertium-kaz lexc file and extract stems with POS tags
 
+import argparse
 import re
 import sys
 from collections import Counter
@@ -69,12 +70,48 @@ def parse_lexc(path):
 
     return entries
 
-def main():
-    if len(sys.argv) < 2:
-        print("Usage: python parse_apertium.py <path-to-lexc>")
-        sys.exit(1)
+def verb_stems(path):
+    """Return classified stems for the analyzer, in addition to the two-column vocabulary."""
+    word = r"[а-яёәғқңөұүһі]+"
+    entry = re.compile(rf"^({word})(?::(\S+))?\s+(V-(?:TV|IV)(?:-(?:NOPASS|PASS|CAUS|REFL|COOP))?)\s*;")
+    rows = set()
+    with open(path, encoding="utf-8") as source:
+        for line in source:
+            match = entry.match(line.strip())
+            if not match or any(tag in line for tag in ("Use/MT", "Err/Orth", "Dir/LR", "Dir/RL")):
+                continue
+            lemma, surface, cls = match.groups()
+            surface = surface or lemma
+            flags = []
+            if cls == "V-TV-PASS":
+                if not re.fullmatch(word, surface):
+                    continue
+            elif "%{y%}" in surface and lemma in (surface.replace("%{y%}", "ы"), surface.replace("%{y%}", "і")):
+                surface = surface.replace("%{y%}", "")
+                flags.append("before-vowel")
+            else:
+                # Other lexc spellings can contain transducer symbols or unverified variants.
+                # Record the class without admitting them as independent surface words.
+                surface = lemma
+            if (cls.endswith("-CAUS") or re.search(r"\bDer/Caus(?:\s|$)", line)) and not any(
+                tag in line for tag in ("FIXME", "CHECK", "Der/Pass")
+            ):
+                flags.append("causative")
+            rows.add((lemma, surface, cls, *flags))
+    return sorted(rows)
 
-    entries = parse_lexc(sys.argv[1])
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("path")
+    parser.add_argument("--verb-stems", action="store_true", help="output stem spellings and verb classes")
+    args = parser.parse_args()
+    if args.verb_stems:
+        for row in verb_stems(args.path):
+            print("\t".join(row))
+        return
+
+    entries = parse_lexc(args.path)
 
     # count by POS
     counts = Counter(pos for _, pos in entries)

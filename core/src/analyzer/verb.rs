@@ -1,9 +1,11 @@
 use super::suffixes::{long_person_endings, stems_before_vowel, strip_gan, strip_negation};
 use super::Analyzer;
+use crate::lexicon::StemUse;
 use crate::{phonology, types::*};
 
 impl Analyzer {
     pub(super) fn try_verb(&self, word: &str, results: &mut Vec<MorphAnalysis>) {
+        self.try_lexical_passive(word, &Features::default(), results);
         self.try_short_agreement(word, results);
         self.try_present_future(word, results);
 
@@ -115,13 +117,7 @@ impl Analyzer {
         features: &Features,
         results: &mut Vec<MorphAnalysis>,
     ) {
-        if base == "делін" {
-            let passive = Features {
-                voice: Some(Voice::Passive),
-                ..features.clone()
-            };
-            self.push_verb_reading("де", &passive, results);
-        }
+        self.try_lexical_passive(base, features, results);
         let voices = self.strip_voice(base);
         for (stem, voice) in voices.into_iter().chain([(base, None)]) {
             if voice == Some(Voice::Passive) && stem == "де" {
@@ -137,12 +133,22 @@ impl Analyzer {
                 ..features.clone()
             };
             if can_voice {
+                for lemma in self.lexicon.verb_variants(stem, StemUse::BeforeVowel) {
+                    self.push_verb_reading(lemma, &features, results);
+                }
                 for variant in stems_before_vowel(stem) {
                     self.push_verb_reading(&variant, &features, results);
                 }
             } else {
                 self.push_verb_reading(stem, &features, results);
             }
+        }
+    }
+
+    fn try_lexical_passive(&self, stem: &str, features: &Features, results: &mut Vec<MorphAnalysis>) {
+        for lemma in self.lexicon.verb_variants(stem, StemUse::Passive) {
+            let passive = Features { voice: Some(Voice::Passive), ..features.clone() };
+            results.push(verb_reading(lemma, &passive));
         }
     }
 
@@ -154,14 +160,18 @@ impl Analyzer {
     ) {
         if let Some(entries) = self.lexicon.lookup(stem) {
             for entry in entries.iter().filter(|e| e.pos == Pos::Verb) {
-                results.push(MorphAnalysis {
-                    lemma: entry.lemma.clone(),
-                    pos: Pos::Verb,
-                    features: features.clone(),
-                    derivation: None,
-                    score: 0.6,
-                });
+                results.push(verb_reading(&entry.lemma, features));
             }
         }
+    }
+}
+
+fn verb_reading(lemma: &str, features: &Features) -> MorphAnalysis {
+    MorphAnalysis {
+        lemma: lemma.to_owned(),
+        pos: Pos::Verb,
+        features: features.clone(),
+        derivation: None,
+        score: 0.6,
     }
 }

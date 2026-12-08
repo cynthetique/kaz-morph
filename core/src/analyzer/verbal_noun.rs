@@ -1,6 +1,7 @@
 use super::nominal::Declension;
 use super::suffixes::{stems_before_vowel, verb_harmony, VOWEL_DROP};
 use super::Analyzer;
+use crate::lexicon::StemUse;
 use crate::types::{Features, MorphAnalysis, VerbForm};
 
 impl Analyzer {
@@ -28,6 +29,9 @@ impl Analyzer {
         if let Some(base) = form.strip_suffix('у') {
             if base.is_empty() || base.ends_with(['й', 'и', 'ы', 'і']) {
                 return;
+            }
+            for lemma in self.lexicon.verb_variants(base, StemUse::BeforeVowel) {
+                add_lexeme(lemma, results);
             }
             for stem in stems_before_vowel(base) {
                 if agrees(&stem) && !VOWEL_DROP.iter().any(|&(_, lemma)| lemma == stem) {
