@@ -118,8 +118,7 @@ impl Analyzer {
         results: &mut Vec<MorphAnalysis>,
     ) {
         self.try_lexical_passive(base, features, results);
-        let voices = self.strip_voice(base);
-        for (stem, voice) in voices.into_iter().chain([(base, None)]) {
+        for (stem, voice) in self.voice_bases(base) {
             if voice == Some(Voice::Passive) && stem == "де" {
                 continue; // The passive stem of де is делін.
             }

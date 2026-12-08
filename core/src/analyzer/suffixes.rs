@@ -144,9 +144,41 @@ impl Analyzer {
         results
     }
 
-    pub(super) fn strip_voice<'a>(&self, word: &'a str) -> Vec<(&'a str, Option<Voice>)> {
+    fn causative_bases<'a>(&self, word: &'a str) -> impl Iterator<Item = (&'a str, bool)> {
+        let lexical = word.ends_with(['т', 'р', 'з']) && self.lexicon.causative_stem(word);
+        let long = ["тыр", "тір", "дыр", "дір", "ғыз", "гіз", "қыз", "кіз"]
+            .into_iter()
+            .filter_map(move |suffix| {
+                let stem = word.strip_suffix(suffix)?;
+                if stem.is_empty() {
+                    return None;
+                }
+                let productive = phonology::is_valid_suffix(stem, suffix);
+                ((productive || lexical) && verb_harmony(stem) == phonology::vowel_group(suffix))
+                    .then_some((stem, productive))
+            });
+        // Short causatives are lexically selected: оқы-т, өс-ір. A final т alone
+        // does not make an arbitrary dictionary word a causative.
+        let short = ["т", "ыр", "ір", "ар", "ер"]
+            .into_iter()
+            .filter_map(move |suffix| {
+                if !lexical {
+                    return None;
+                }
+                let stem = word.strip_suffix(suffix)?;
+                let last = stem.chars().next_back()?;
+                let valid = if suffix == "т" {
+                    verb_vowel(last) || matches!(last, 'й' | 'л' | 'р')
+                } else {
+                    !verb_vowel(last) && verb_harmony(stem) == phonology::vowel_group(suffix)
+                };
+                valid.then_some((stem, false))
+            });
+        long.chain(short)
+    }
+
+    pub(super) fn voice_bases<'a>(&self, word: &'a str) -> Vec<(&'a str, Option<Voice>)> {
         let table: &[(&[&str], Voice)] = &[
-            (&["тыр", "тір", "дыр", "дір", "ғыз", "гіз", "қыз", "кіз"], Voice::Causative),
             (&["ын", "ін"], Voice::Reflexive),
             (&["ыл", "іл"], Voice::Passive),
             (&["ыс", "іс"], Voice::Collective),
@@ -156,27 +188,62 @@ impl Analyzer {
         ];
 
         let mut results = Vec::new();
+        let mut lexical = Vec::new();
+        for (stem, productive) in self.causative_bases(word) {
+            let candidates = if productive {
+                &mut results
+            } else {
+                &mut lexical
+            };
+            candidates.push((stem, Some(Voice::Causative)));
+        }
         for (suffixes, voice) in table {
             for sfx in *suffixes {
                 if let Some(stem) = word.strip_suffix(sfx) {
-                    if valid_voice_suffix(stem, sfx, *voice) {
-                        results.push((stem, Some(*voice)));
+                    if !valid_voice_suffix(stem, sfx) {
+                        continue;
                     }
+                    if matches!(voice, Voice::Reflexive | Voice::Passive) {
+                        let regular = self.lexicon.regular_passive(stem);
+                        if *voice == Voice::Passive && regular == Some(false) {
+                            continue;
+                        }
+                        if regular == Some(true) && lateral_passive_stem(stem) {
+                            if *voice == Voice::Passive {
+                                continue;
+                            } // ал-ын, not *ал-ыл
+                            results.push((stem, Some(Voice::Passive)));
+                        }
+                    }
+                    results.push((stem, Some(*voice)));
                 }
             }
         }
+        // оқыт 'teach' is itself a lemma. Keep it ahead of the additional оқы-т reading.
+        results.push((word, None));
+        results.extend(lexical);
         results
     }
 }
 
-fn valid_voice_suffix(stem: &str, suffix: &str, voice: Voice) -> bool {
+fn verb_vowel(c: char) -> bool {
+    c == 'я' || (phonology::is_vowel(c) && !matches!(c, 'и' | 'у'))
+}
+
+fn lateral_passive_stem(stem: &str) -> bool {
+    let mut chars = stem.chars().rev();
+    match chars.next() {
+        Some('л') => true,
+        Some(last) if verb_vowel(last) => chars.next() == Some('л'),
+        _ => false,
+    }
+}
+
+fn valid_voice_suffix(stem: &str, suffix: &str) -> bool {
     let Some(last) = stem.chars().next_back() else {
         return false;
     };
-    if voice == Voice::Causative {
-        return phonology::is_valid_suffix(stem, suffix);
-    }
-    let ends_in_vowel = last == 'я' || (phonology::is_vowel(last) && !matches!(last, 'и' | 'у'));
+    let ends_in_vowel = verb_vowel(last);
     match suffix.chars().next() {
         Some('ы') => !ends_in_vowel && verb_harmony(stem) == Some(phonology::VowelGroup::Back),
         Some('і') => !ends_in_vowel && verb_harmony(stem) == Some(phonology::VowelGroup::Front),

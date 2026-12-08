@@ -99,6 +99,15 @@ impl Lexicon {
         self.full_verb_inventory = true;
     }
 
+    pub(crate) fn regular_passive(&self, lemma: &str) -> Option<bool> {
+        let info = self.verb_stems.classes.get(lemma)?;
+        (info.transitivity != Transitivity::Intransitive).then_some(info.regular_passive)
+    }
+
+    pub(crate) fn causative_stem(&self, stem: &str) -> bool {
+        self.verb_stems.classes.get(stem).is_some_and(|info| info.causative)
+    }
+
     /// Number of unique stem forms.
     pub fn len(&self) -> usize {
         self.entries.len()
