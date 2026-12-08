@@ -33,6 +33,8 @@ struct MorphResult {
     #[pyo3(get)]
     voice: Option<String>,
     #[pyo3(get)]
+    voices: Vec<String>,
+    #[pyo3(get)]
     person: Option<String>,
     #[pyo3(get)]
     negation: bool,
@@ -53,6 +55,7 @@ fn morph_results(readings: Vec<MorphAnalysis>) -> Vec<MorphResult> {
             verb_form: r.features.verb_form.map(|f| format!("{f:?}")),
             mood: r.features.mood.map(|m| format!("{m:?}")),
             voice: r.features.voice.map(|v| format!("{v:?}")),
+            voices: r.features.voices().map(|v| format!("{v:?}")).collect(),
             person: r.features.person.map(|p| format!("{p:?}")),
             negation: r.features.negation,
             derivation: r.derivation.map(|d| Derivation {

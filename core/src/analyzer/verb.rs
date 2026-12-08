@@ -6,6 +6,7 @@ use crate::{phonology, types::*};
 impl Analyzer {
     pub(super) fn try_verb(&self, word: &str, results: &mut Vec<MorphAnalysis>) {
         self.try_lexical_passive(word, &Features::default(), results);
+        self.try_bare_voice_chains(word, results);
         self.try_short_agreement(word, results);
         self.try_present_future(word, results);
 
@@ -131,23 +132,45 @@ impl Analyzer {
                 voice,
                 ..features.clone()
             };
-            if can_voice {
-                for lemma in self.lexicon.verb_variants(stem, StemUse::BeforeVowel) {
-                    self.push_verb_reading(lemma, &features, results);
-                }
-                for variant in stems_before_vowel(stem) {
-                    self.push_verb_reading(&variant, &features, results);
-                }
-            } else {
-                self.push_verb_reading(stem, &features, results);
+            self.push_voice_base(stem, can_voice, &features, results);
+            if let Some(outer @ (Voice::Causative | Voice::Passive)) = voice {
+                self.try_inner_voices(base, stem, outer, &features, results);
             }
         }
     }
 
-    fn try_lexical_passive(&self, stem: &str, features: &Features, results: &mut Vec<MorphAnalysis>) {
+    pub(super) fn push_voice_base(
+        &self,
+        stem: &str,
+        vowel_follows: bool,
+        features: &Features,
+        results: &mut Vec<MorphAnalysis>,
+    ) {
+        if vowel_follows {
+            for lemma in self.lexicon.verb_variants(stem, StemUse::BeforeVowel) {
+                self.push_verb_reading(lemma, features, results);
+            }
+            for variant in stems_before_vowel(stem) {
+                self.push_verb_reading(&variant, features, results);
+            }
+        } else {
+            self.push_verb_reading(stem, features, results);
+        }
+    }
+
+    fn try_lexical_passive(
+        &self,
+        stem: &str,
+        features: &Features,
+        results: &mut Vec<MorphAnalysis>,
+    ) {
         for lemma in self.lexicon.verb_variants(stem, StemUse::Passive) {
-            let passive = Features { voice: Some(Voice::Passive), ..features.clone() };
+            let passive = Features {
+                voice: Some(Voice::Passive),
+                ..features.clone()
+            };
             results.push(verb_reading(lemma, &passive));
+            self.try_inner_voices(stem, lemma, Voice::Passive, &passive, results);
         }
     }
 

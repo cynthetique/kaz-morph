@@ -86,3 +86,99 @@ fn lexical_causatives_require_a_verb_and_a_matching_suffix() {
     assert!(!voice(&a, "өсырды", "өс", Voice::Causative));
     assert!(!voice(&a, "оқытты", "оқы", Voice::Causative));
 }
+
+#[test]
+fn a_causative_can_take_a_passive_across_the_verb_paradigm() {
+    use Voice::{Causative, Passive};
+    let a = Analyzer::full();
+    for (word, lemma) in [
+        ("жаздырылды", "жаз"),
+        ("жаздырыл", "жаз"),
+        ("жаздырылмады", "жаз"),
+        ("жаздырылса", "жаз"),
+        ("жаздырылып", "жаз"),
+        ("жаздырылатынын", "жаз"),
+        ("жаздырылуын", "жаз"),
+        ("жүргізілді", "жүр"),
+        ("оқытылды", "оқы"),
+        ("танытылды", "таны"),
+    ] {
+        let rs = a.analyze(word);
+        let found: Vec<_> = rs
+            .iter()
+            .filter(|r| {
+                r.lemma == lemma
+                    && r.pos == Pos::Verb
+                    && r.features.voices().eq([Causative, Passive])
+            })
+            .collect();
+        assert!(!found.is_empty(), "{word}: {rs:?}");
+        assert!(found.iter().all(|r| r.features.voice == Some(Passive)));
+    }
+    let rs = a.analyze("жаздырылды");
+    assert_eq!(rs[0].lemma, "жаздыр");
+    assert!(rs[0].features.voices().eq([Passive]));
+    let rs = a.analyze("жаздырылмады");
+    let r = rs
+        .iter()
+        .find(|r| r.lemma == "жаз" && r.features.voices().eq([Causative, Passive]))
+        .unwrap();
+    assert!(r.features.negation);
+    assert_eq!(r.features.tense, Some(Tense::PastDefinite));
+    let rs = a.analyze("жаздырылуын");
+    let r = rs
+        .iter()
+        .find(|r| r.lemma == "жаз" && r.features.voices().eq([Causative, Passive]))
+        .unwrap();
+    assert_eq!(r.features.verb_form, Some(VerbForm::VerbalNoun));
+    assert_eq!(r.features.case, Some(kaz_morph::Case::Accusative));
+    assert_eq!(r.features.possession, Some(kaz_morph::Possession::P3Sg));
+}
+
+#[test]
+fn voice_order_runs_from_the_root_outwards() {
+    use Voice::{Causative as C, Collective, Passive as P, Reflexive};
+    let a = Analyzer::full();
+    for (word, lemma, voices) in [
+        ("жуғыздырды", "жу", &[C, C][..]),
+        ("жойғыздырылды", "жой", &[C, C, P][..]),
+        ("жуындырылды", "жу", &[Reflexive, C, P][..]),
+        ("таныстырды", "таны", &[Collective, C][..]),
+    ] {
+        let rs = a.analyze(word);
+        assert!(
+            rs.iter()
+                .any(|r| r.lemma == lemma && r.features.voices().eq(voices.iter().copied())),
+            "{word}: {rs:?}"
+        );
+    }
+}
+
+#[test]
+fn chains_require_a_licensed_order_and_the_roots_in_the_callers_lexicon() {
+    use Voice::{Causative as C, Passive as P};
+    let a = Analyzer::with_lexicon(Lexicon::from_tsv("жаз\tVerb\nжу\tNoun"));
+    assert!(a
+        .analyze("жаздырылды")
+        .iter()
+        .any(|r| r.lemma == "жаз" && r.features.voices().eq([C, P])));
+    for word in ["жазтырылды", "жаздірілді", "жаздырынылды", "жуғызылды"]
+    {
+        assert!(
+            a.analyze(word)
+                .iter()
+                .all(|r| r.features.inner_voices.is_empty()),
+            "{word}"
+        );
+    }
+    assert!(a
+        .analyze("жазғыздырылды")
+        .iter()
+        .all(|r| !r.features.voices().eq([C, C, P])));
+    let a = Analyzer::with_lexicon(Lexicon::from_tsv("жаздыр\tVerb"));
+    assert!(a
+        .analyze("жаздырылды")
+        .iter()
+        .any(|r| r.lemma == "жаздыр" && r.features.voices().eq([P])));
+    assert!(a.analyze("жаздырылды").iter().all(|r| r.lemma != "жаз"));
+}

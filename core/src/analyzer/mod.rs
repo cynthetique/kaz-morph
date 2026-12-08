@@ -2,6 +2,7 @@ mod noun;
 mod nominal;
 mod participle;
 mod verb;
+mod voice;
 mod present_future;
 mod adjective;
 mod converb;

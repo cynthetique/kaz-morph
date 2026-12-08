@@ -20,6 +20,13 @@ fn run(args: &[&str], input: &str) -> String {
 }
 
 #[test]
+fn prints_the_outer_voice_and_the_ordered_chain() {
+    let output = run(&["жаздырылды"], "");
+    assert!(output.contains("voice:      Passive"));
+    assert!(output.contains("voices:     Causative → Passive"));
+}
+
+#[test]
 fn token_mode_uses_context_only_within_a_sentence() {
     let sentence = run(&["--tokens", "жазып", "алды", "."], "");
     let isolated = run(&["алды"], "");

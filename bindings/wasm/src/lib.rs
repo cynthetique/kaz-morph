@@ -15,6 +15,8 @@ export interface MorphResult {
     verb_form: string | undefined;
     mood: string | undefined;
     voice: string | undefined;
+    /** Voice markers from the lexical stem outwards. */
+    voices: string[];
     person: string | undefined;
     negation: boolean;
     derivation?: { base: string; suffix: string };
@@ -32,6 +34,7 @@ struct MorphResult {
     verb_form: Option<String>,
     mood: Option<String>,
     voice: Option<String>,
+    voices: Vec<String>,
     person: Option<String>,
     negation: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -57,6 +60,7 @@ fn word_results(readings: Vec<MorphAnalysis>) -> Vec<MorphResult> {
             verb_form: r.features.verb_form.map(|f| format!("{f:?}")),
             mood: r.features.mood.map(|m| format!("{m:?}")),
             voice: r.features.voice.map(|v| format!("{v:?}")),
+            voices: r.features.voices().map(|v| format!("{v:?}")).collect(),
             person: r.features.person.map(|p| format!("{p:?}")),
             negation: r.features.negation,
             derivation: r.derivation.map(|d| Derivation {

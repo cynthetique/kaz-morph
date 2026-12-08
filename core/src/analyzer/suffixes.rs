@@ -177,7 +177,7 @@ impl Analyzer {
         long.chain(short)
     }
 
-    pub(super) fn voice_bases<'a>(&self, word: &'a str) -> Vec<(&'a str, Option<Voice>)> {
+    pub(super) fn voice_bases<'a>(&self, word: &'a str) -> impl Iterator<Item = (&'a str, Option<Voice>)> {
         let table: &[(&[&str], Voice)] = &[
             (&["ын", "ін"], Voice::Reflexive),
             (&["ыл", "іл"], Voice::Passive),
@@ -220,9 +220,7 @@ impl Analyzer {
             }
         }
         // оқыт 'teach' is itself a lemma. Keep it ahead of the additional оқы-т reading.
-        results.push((word, None));
-        results.extend(lexical);
-        results
+        results.into_iter().chain([(word, None)]).chain(lexical)
     }
 }
 

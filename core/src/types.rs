@@ -101,8 +101,18 @@ pub struct Features {
     pub tense: Option<Tense>,
     pub verb_form: Option<VerbForm>,
     pub mood: Option<Mood>,
+    /// Outermost voice marker.
     pub voice: Option<Voice>,
+    /// Markers between the root and the outermost voice, in surface order.
+    pub inner_voices: Vec<Voice>,
     pub negation: bool,
+}
+
+impl Features {
+    /// All voice markers in order from the lexical stem outwards.
+    pub fn voices(&self) -> impl Iterator<Item = Voice> + '_ {
+        self.inner_voices.iter().copied().chain(self.voice)
+    }
 }
 
 /// Result of morphological analysis.
