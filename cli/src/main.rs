@@ -69,6 +69,11 @@ fn print_features(f: &kaz_morph::Features) {
     if let Some(t) = &f.tense      { println!("     tense:      {t:?}"); }
     if let Some(v) = &f.verb_form  { println!("     verb_form:  {v:?}"); }
     if let Some(m) = &f.mood       { println!("     mood:       {m:?}"); }
+    if let Some(v) = f.voice       { println!("     voice:      {v:?}"); }
+    if !f.inner_voices.is_empty() {
+        let voices: Vec<_> = f.voices().map(|v| format!("{v:?}")).collect();
+        println!("     voices:     {}", voices.join(" → "));
+    }
     if let Some(p) = &f.person     { println!("     person:     {p:?}"); }
     if f.negation                   { println!("     negation:   true"); }
 }

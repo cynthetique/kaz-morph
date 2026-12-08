@@ -14,6 +14,15 @@ def fields(readings):
 
 
 class ContextTests(unittest.TestCase):
+    def test_voice_chain_keeps_the_outer_voice_and_lexical_reading(self):
+        analyzer = Analyzer.full()
+        readings = analyzer.analyze("жаздырылды")
+        self.assertEqual((readings[0].lemma, readings[0].voices), ("жаздыр", ["Passive"]))
+        chain = next(r for r in readings if r.lemma == "жаз" and len(r.voices) == 2)
+        self.assertEqual((chain.voice, chain.voices), ("Passive", ["Causative", "Passive"]))
+        self.assertEqual(analyzer.analyze("жуынды")[0].voices, ["Reflexive"])
+        self.assertEqual(analyzer.analyze("келетін")[0].voices, [])
+
     def test_nonfinite_forms_and_nominal_case(self):
         analyzer = Analyzer.full()
         for word, form, case in [

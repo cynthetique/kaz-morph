@@ -2,6 +2,7 @@ mod noun;
 mod nominal;
 mod participle;
 mod verb;
+mod voice;
 mod present_future;
 mod adjective;
 mod converb;
@@ -53,6 +54,7 @@ impl Analyzer {
         }
 
         lexicon.add_supplement();
+        lexicon.include_full_verb_inventory();
         Self::packaged(lexicon)
     }
 

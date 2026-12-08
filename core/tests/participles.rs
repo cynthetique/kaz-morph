@@ -4,7 +4,7 @@ use kaz_morph::{Analyzer, Case, Features, Number, Pos, Possession, Tense, VerbFo
 fn check(a: &Analyzer, word: &str, lemma: &str, kind: VerbForm, features: &Features) {
     let expected = Features {
         verb_form: Some(kind),
-        ..*features
+        ..features.clone()
     };
     let rs = a.analyze(word);
     assert!(

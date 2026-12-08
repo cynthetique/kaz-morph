@@ -1,5 +1,6 @@
 use super::suffixes::{stems_before_vowel, verb_harmony, VOWEL_DROP};
 use super::Analyzer;
+use crate::lexicon::StemUse;
 use crate::phonology::{self, VowelGroup};
 use crate::types::{Features, MorphAnalysis, VerbForm};
 
@@ -55,6 +56,9 @@ impl Analyzer {
             .filter(|(stem, harmony)| verb_harmony(stem) == Some(*harmony))
             .map(|(stem, _)| stem);
         if let Some(stem) = long_stem {
+            for lemma in self.lexicon.verb_variants(stem, StemUse::BeforeVowel) {
+                self.push_verb_reading(lemma, &features, results);
+            }
             for &(short, lemma) in VOWEL_DROP {
                 if stem == short {
                     self.push_verb_reading(lemma, &features, results);
@@ -133,7 +137,7 @@ impl Analyzer {
                 }
                 let after_vowel = base.chars().rev().nth(1).is_some_and(phonology::is_vowel);
                 if !after_vowel || phonology::devoiced_to_voiced(last).is_none() {
-                    analyze(base, after_vowel); // жап → жаба, қырқ → қырқа
+                    analyze(base, true); // жап → жаба, қырқ → қырқа
                 }
                 match base {
                     "қорқ" => analyze("қорық", false),

@@ -12,6 +12,15 @@ function checkAnalyzer(AnalyzerClass) {
         assert.equal(readings[0].tense, 'PastDefinite');
         assert.deepEqual(punctuation, []);
 
+        const voiced = analyzer.analyze('жаздырылды');
+        assert.equal(voiced[0].lemma, 'жаздыр');
+        assert.deepEqual(voiced[0].voices, ['Passive']);
+        const chain = voiced.find(r => r.lemma === 'жаз' && r.voices.length === 2);
+        assert.equal(chain.voice, 'Passive');
+        assert.deepEqual(chain.voices, ['Causative', 'Passive']);
+        assert.deepEqual(analyzer.analyze('жуынды')[0].voices, ['Reflexive']);
+        assert.deepEqual(analyzer.analyze('келетін')[0].voices, []);
+
         for (const [word, form, expectedCase] of [
             ['келетін', 'HabitualParticiple', undefined],
             ['келудің', 'VerbalNoun', 'Genitive'],
