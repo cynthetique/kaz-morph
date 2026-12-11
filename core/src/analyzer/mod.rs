@@ -86,7 +86,8 @@ impl Analyzer {
 
         // Nouns and substantivized verbs share their nominal endings.
         let mut nonfinite = Vec::new();
-        self.try_nominals(&word, &mut results, &mut nonfinite);
+        let mut derived = Vec::new();
+        self.try_nominals(&word, &mut results, &mut nonfinite, &mut derived);
 
         // 3. Verb suffix stripping
         self.try_verb(&word, &mut results);
@@ -125,6 +126,7 @@ impl Analyzer {
             }
         }
 
+        self.merge_derived_readings(&mut results, derived);
         results.sort_by(|a, b| b.score.total_cmp(&a.score));
         // Multiple paths may assign different scores to the same reading.
         for i in (1..results.len()).rev() {

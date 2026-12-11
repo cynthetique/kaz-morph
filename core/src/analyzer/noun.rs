@@ -17,6 +17,7 @@ impl Analyzer {
         word: &str,
         results: &mut Vec<MorphAnalysis>,
         nonfinite: &mut Vec<MorphAnalysis>,
+        derived: &mut Vec<MorphAnalysis>,
     ) {
         let cases = case_stems(word)
             .map(|(stem, case)| (stem, Some(case), false))
@@ -44,6 +45,7 @@ impl Analyzer {
                         case: (case, case_ending),
                     };
                     self.try_pronoun_or_numeral(base, endings, results);
+                    self.try_derived_nominal(base, endings, derived);
                     match base.chars().next_back() {
                         Some('н') => self.try_participle(base, endings, nonfinite),
                         Some('у' | 'ю') => self.try_verbal_noun(base, endings, nonfinite),
