@@ -45,11 +45,11 @@ impl Analyzer {
                         case: (case, case_ending),
                     };
                     self.try_pronoun_or_numeral(base, endings, results);
-                    self.try_derived_nominal(base, endings, derived);
                     match base.chars().next_back() {
                         Some('н') => self.try_participle(base, endings, nonfinite),
                         Some('у' | 'ю') => self.try_verbal_noun(base, endings, nonfinite),
-                        _ => {}
+                        Some(last) => self.try_derived_nominal(base, last, endings, derived),
+                        None => {}
                     }
                 }
                 let required_harmony = if poss.is_some() {

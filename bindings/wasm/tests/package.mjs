@@ -21,6 +21,15 @@ function checkAnalyzer(AnalyzerClass) {
         assert.deepEqual(analyzer.analyze('жуынды')[0].voices, ['Reflexive']);
         assert.deepEqual(analyzer.analyze('келетін')[0].voices, []);
 
+        const [derived] = analyzer.analyze('жұмыссыздықтың');
+        assert.deepEqual([derived.lemma, derived.pos, derived.case], ['жұмыссыздық', 'Noun', 'Genitive']);
+        assert.deepEqual(derived.derivation, { base: 'жұмыссыз', suffix: 'дық' });
+        assert.deepEqual(derived.derivation_steps, [
+            { base: 'жұмыс', suffix: 'сыз' },
+            { base: 'жұмыссыз', suffix: 'дық' },
+        ]);
+        assert.deepEqual(analyzer.analyze('сіз')[0].derivation_steps, []);
+
         for (const [word, form, expectedCase] of [
             ['келетін', 'HabitualParticiple', undefined],
             ['келудің', 'VerbalNoun', 'Genitive'],

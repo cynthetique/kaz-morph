@@ -20,6 +20,14 @@ fn run(args: &[&str], input: &str) -> String {
 }
 
 #[test]
+fn prints_word_formation_in_root_to_lemma_order() {
+    let out = run(&["жұмыссыздықтың"], "");
+    assert!(out.contains("lemma: жұмыссыздық"));
+    assert!(out.contains("derivation: жұмыс + сыз + дық"));
+    assert!(out.contains("Genitive"));
+}
+
+#[test]
 fn prints_the_outer_voice_and_the_ordered_chain() {
     let output = run(&["жаздырылды"], "");
     assert!(output.contains("voice:      Passive"));

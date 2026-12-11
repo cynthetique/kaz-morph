@@ -1,5 +1,5 @@
 use kaz_morph::lexicon::Lexicon;
-use kaz_morph::{Analyzer, Case, Features, Number, Pos};
+use kaz_morph::{Analyzer, Case, Features, Number, Pos, Possession};
 
 fn check(
     a: &Analyzer,
@@ -200,4 +200,162 @@ fn privatives_do_not_replace_a_pronoun_or_personal_ending() {
             "{word}"
         );
     }
+}
+
+#[test]
+fn nominal_suffixes_keep_the_derived_lemma_and_restore_final_stops() {
+    let lex=Lexicon::from_tsv("қала\tNoun\nер\tNoun\nқоғам\tNoun\nбілім\tNoun\nдос\tNoun\nмемлекет\tNoun\nжақсы\tAdjective\nон\tNumeral");
+    for a in [Analyzer::with_lexicon(lex), Analyzer::full()] {
+        for (word, pos, base, suffix) in [
+            ("қалалық", Pos::Adjective, "қала", "лық"),
+            ("ерлік", Pos::Noun, "ер", "лік"),
+            ("қоғамдық", Pos::Adjective, "қоғам", "дық"),
+            ("білімдік", Pos::Adjective, "білім", "дік"),
+            ("достық", Pos::Noun, "дос", "тық"),
+            ("мемлекеттік", Pos::Adjective, "мемлекет", "тік"),
+            ("жақсылық", Pos::Noun, "жақсы", "лық"),
+            ("ондық", Pos::Noun, "он", "дық"),
+        ] {
+            check(&a, word, word, pos, &Features::default(), base, suffix);
+        }
+        check(
+            &a,
+            "достығымыз",
+            "достық",
+            Pos::Noun,
+            &Features {
+                possession: Some(Possession::P1Pl),
+                ..Features::default()
+            },
+            "дос",
+            "тық",
+        );
+        check(
+            &a,
+            "мемлекеттігіне",
+            "мемлекеттік",
+            Pos::Adjective,
+            &Features {
+                possession: Some(Possession::P3Sg),
+                case: Some(Case::Dative),
+                ..Features::default()
+            },
+            "мемлекет",
+            "тік",
+        );
+        check(
+            &a,
+            "қалалықтардан",
+            "қалалық",
+            Pos::Noun,
+            &Features {
+                number: Some(Number::Plural),
+                case: Some(Case::Ablative),
+                ..Features::default()
+            },
+            "қала",
+            "лық",
+        );
+    }
+}
+
+#[test]
+fn ordered_steps_work_with_only_the_root_in_the_dictionary() {
+    let lex = Lexicon::from_tsv("жұмыс\tNoun\nбілім\tNoun\nән\tNoun");
+    for a in [Analyzer::with_lexicon(lex), Analyzer::full()] {
+        for (word, lemma, case, poss, expected) in [
+            (
+                "ЖҰМЫССЫЗДЫҚТЫҢ",
+                "жұмыссыздық",
+                Some(Case::Genitive),
+                None,
+                [("жұмыс", "сыз"), ("жұмыссыз", "дық")],
+            ),
+            (
+                "жұмыссыздығы",
+                "жұмыссыздық",
+                None,
+                Some(Possession::P3Sg),
+                [("жұмыс", "сыз"), ("жұмыссыз", "дық")],
+            ),
+            (
+                "білімділік",
+                "білімділік",
+                None,
+                None,
+                [("білім", "ді"), ("білімді", "лік")],
+            ),
+            (
+                "әншілік",
+                "әншілік",
+                None,
+                None,
+                [("ән", "ші"), ("әнші", "лік")],
+            ),
+        ] {
+            let rs = a.analyze(word);
+            let found: Vec<_> = rs
+                .iter()
+                .filter(|r| {
+                    r.pos == Pos::Noun
+                        && r.lemma == lemma
+                        && r.features.case == case
+                        && r.features.possession == poss
+                })
+                .collect();
+            assert_eq!(found.len(), 1, "{word}: {rs:?}");
+            let r = found[0];
+            assert!(
+                r.derivation_steps()
+                    .map(|d| (d.base.as_str(), d.suffix))
+                    .eq(expected),
+                "{word}: {r:?}"
+            );
+            let last = r.derivation.as_ref().unwrap();
+            assert_eq!((last.base.as_str(), last.suffix), expected[1]);
+        }
+    }
+    let a = Analyzer::with_lexicon(Lexicon::from_tsv("жұмыссыз\tAdjective"));
+    let rs = a.analyze("жұмыссыздықтың");
+    assert!(rs.iter().any(|r| r.lemma == "жұмыссыздық"
+        && r.derivation_steps()
+            .map(|d| d.base.as_str())
+            .eq(["жұмыссыз"])));
+}
+
+#[test]
+fn nominal_derivation_rejects_bad_boundaries_and_preserves_finite_verbs() {
+    let a = Analyzer::with_lexicon(Lexicon::from_tsv(
+        "кел\tVerb\nжаз\tVerb\nжаз\tNoun\nдос\tNoun\nжұмыс\tNoun\nмемлекет\tNoun\nқала\tNoun",
+    ));
+    for word in [
+        "келдік",
+        "жаздық",
+        "досдық",
+        "достік",
+        "мемлекетлық",
+        "қалатық",
+        "жұмыссіздық",
+        "жұмыссызлік",
+        "жұмыссыздықнан",
+        "достықымыз",
+        "достығқа",
+        "достығтар",
+        "достықға",
+        "достықлар",
+        "лық",
+    ] {
+        assert!(
+            a.analyze(word).iter().all(|r| r.derivation.is_none()),
+            "{word}: {:?}",
+            a.analyze(word)
+        );
+    }
+    assert!(a
+        .analyze("келдік")
+        .iter()
+        .any(|r| r.pos == Pos::Verb && r.lemma == "кел"));
+    let lexical = Analyzer::with_lexicon(Lexicon::from_tsv("жұмыссыздық\tNoun"));
+    assert!(lexical.analyze("жұмыссыздықтың")[0].derivation.is_none());
+    assert_eq!(Analyzer::full().analyze("үшін")[0].pos, Pos::Postposition);
 }

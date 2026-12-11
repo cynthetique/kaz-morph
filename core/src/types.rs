@@ -121,7 +121,7 @@ pub struct MorphAnalysis {
     pub lemma: String,
     pub pos: Pos,
     pub features: Features,
-    /// The lexical base and the word-forming suffix of a derived lemma.
+    /// The last word-forming step of a derived lemma.
     pub derivation: Option<Derivation>,
     pub score: f32,
 }
@@ -131,4 +131,20 @@ pub struct MorphAnalysis {
 pub struct Derivation {
     pub base: String,
     pub suffix: &'static str,
+    /// How the immediate base was formed, when it is itself a derived word.
+    pub parent: Option<Box<Derivation>>,
+}
+
+impl MorphAnalysis {
+    /// Word-forming steps from the root towards the lemma, before inflection.
+    pub fn derivation_steps(&self) -> impl Iterator<Item = &Derivation> {
+        let last = self.derivation.as_ref();
+        let mut parents: Vec<_> =
+            std::iter::successors(last.and_then(|d| d.parent.as_deref()), |d| {
+                d.parent.as_deref()
+            })
+            .collect();
+        parents.reverse();
+        parents.into_iter().chain(last)
+    }
 }

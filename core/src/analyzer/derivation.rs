@@ -1,11 +1,15 @@
 use super::nominal::Declension;
 use super::noun::{noun_harmony, plural_initial};
+use super::suffixes::devoiced_stem;
 use super::Analyzer;
 use crate::phonology::{vowel_group, VowelGroup};
 use crate::types::{Case, Derivation, MorphAnalysis, Pos, Possession};
 
 const ATTRIBUTIVE: &[&str] = &["лы", "лі", "ды", "ді", "ты", "ті"];
 const PRIVATIVE: &[&str] = &["сыз", "сіз"];
+const NOMINAL: &[&str] = &["лық", "лік", "дық", "дік", "тық", "тік"];
+// A productive reading can coexist with a dictionary word or an inflected homonym.
+const PRODUCTIVE_SCORE: f32 = 0.2;
 
 fn split_suffix<'a>(lemma: &'a str, suffixes: &[&'static str]) -> Option<(&'a str, &'static str)> {
     suffixes.iter().find_map(|&suffix| {
@@ -65,6 +69,16 @@ impl Analyzer {
     }
 }
 
+fn split_alternating_suffix<'a>(
+    lemma: &'a str,
+    suffixes: &[&'static str],
+) -> Option<(&'a str, &'static str)> {
+    let (base, suffix) = split_suffix(lemma, suffixes)?;
+    (plural_initial(base).is_some_and(|c| suffix.starts_with(c))
+        && noun_harmony(base) == vowel_group(suffix))
+    .then_some((base, suffix))
+}
+
 pub(super) fn split_agent_suffix(lemma: &str) -> Option<(&str, &'static str)> {
     lemma
         .strip_suffix("шы")
@@ -75,21 +89,15 @@ pub(super) fn split_agent_suffix(lemma: &str) -> Option<(&str, &'static str)> {
 impl Analyzer {
     fn adjective_derivation(&self, lemma: &str) -> Option<Derivation> {
         let (base, suffix) = match lemma.chars().next_back()? {
-            'з' => split_suffix(lemma, PRIVATIVE)?,
-            'ы' | 'і' => {
-                let (base, suffix) = split_suffix(lemma, ATTRIBUTIVE)?;
-                if !plural_initial(base).is_some_and(|c| suffix.starts_with(c)) {
-                    return None;
-                }
-                (base, suffix)
-            }
+            'з' => split_suffix(lemma, PRIVATIVE)
+                .filter(|(base, suffix)| noun_harmony(base) == vowel_group(suffix))?,
+            'ы' | 'і' => split_alternating_suffix(lemma, ATTRIBUTIVE)?,
             _ => return None,
         };
-        if noun_harmony(base) != vowel_group(suffix) {
-            return None;
-        }
-        let senses = self.lexicon.lookup(base)?;
-        if !senses.iter().any(|e| e.pos == Pos::Noun) {
+        let senses = self.lexicon.lookup(base).unwrap_or_default();
+        let noun = senses.iter().any(|e| e.pos == Pos::Noun);
+        let parent = self.agent_derivation(base, noun);
+        if !noun && parent.is_none() {
             return None;
         }
         // -ды/-ті can also mark past tense. For a noun/verb homonym require
@@ -106,25 +114,107 @@ impl Analyzer {
         Some(Derivation {
             base: base.to_owned(),
             suffix,
+            parent: parent.map(Box::new),
         })
     }
 
     pub(super) fn try_derived_nominal(
         &self,
+        surface: &str,
+        last: char,
+        endings: Declension<'_>,
+        results: &mut Vec<MorphAnalysis>,
+    ) {
+        let possessive_vowel =
+            endings.plural.is_empty() && endings.possessive.1.starts_with(['ы', 'і']);
+        match last {
+            'қ' | 'к' if !possessive_vowel => {
+                self.try_lyq_suffix(surface, endings, results);
+            }
+            'ғ' | 'г' if possessive_vowel => {
+                // достық → достығ-ымыз before a possessive vowel.
+                if let Some(restored) = devoiced_stem(surface) {
+                    self.try_lyq_suffix(&restored, endings, results);
+                }
+            }
+            'з' | 'ы' | 'і' => {
+                let Some(derivation) = self.adjective_derivation(surface) else {
+                    return;
+                };
+                if !endings.fits(surface, noun_harmony(surface)) {
+                    return;
+                }
+                results.push(MorphAnalysis {
+                    lemma: surface.to_owned(),
+                    pos: Pos::Adjective,
+                    features: endings.features(),
+                    derivation: Some(derivation),
+                    score: PRODUCTIVE_SCORE,
+                });
+            }
+            _ => {}
+        }
+    }
+
+    fn try_lyq_suffix(
+        &self,
         lemma: &str,
         endings: Declension<'_>,
         results: &mut Vec<MorphAnalysis>,
     ) {
-        if let Some(derivation) = self.adjective_derivation(lemma) {
-            if endings.fits(lemma, noun_harmony(lemma)) {
-                results.push(MorphAnalysis {
-                    lemma: lemma.to_owned(),
-                    pos: Pos::Adjective,
-                    features: endings.features(),
-                    derivation: Some(derivation),
-                    score: 0.2,
-                });
+        let Some((base, suffix)) = split_alternating_suffix(lemma, NOMINAL) else {
+            return;
+        };
+        if !endings.fits(lemma, noun_harmony(lemma)) {
+            return;
+        }
+        let senses = self.lexicon.lookup(base).unwrap_or_default();
+        let has = |p| senses.iter().any(|e| e.pos == p);
+        let agent = self.agent_derivation(base, has(Pos::Noun));
+        let adjective = self.adjective_derivation(base);
+        let from_noun = has(Pos::Noun) || agent.is_some();
+        let from_adjective_or_numeral =
+            has(Pos::Adjective) || adjective.is_some() || has(Pos::Numeral);
+        if !from_noun && !from_adjective_or_numeral {
+            return;
+        }
+        let lexical = self.lexicon.lookup(lemma).unwrap_or_default();
+        let attested = |p| lexical.iter().any(|e| e.pos == p);
+        let also_past = suffix.starts_with(['д', 'т']) && has(Pos::Verb);
+        let features = endings.features();
+        // From a noun, -лық can give a relational adjective or a noun.
+        // Inflected forms favor the noun when neither reading is in the dictionary.
+        let order = if endings.is_bare() {
+            [Pos::Adjective, Pos::Noun]
+        } else {
+            [Pos::Noun, Pos::Adjective]
+        };
+        for pos in order {
+            if also_past && !attested(pos) {
+                continue;
             }
+            let parent = match pos {
+                Pos::Adjective if from_noun => agent.as_ref(),
+                Pos::Noun
+                    if from_adjective_or_numeral
+                        || attested(Pos::Noun)
+                        || !attested(Pos::Adjective) =>
+                {
+                    adjective.as_ref().or(agent.as_ref())
+                }
+                _ => continue,
+            };
+            results.push(MorphAnalysis {
+                lemma: lemma.to_owned(),
+                pos,
+                features: features.clone(),
+                derivation: Some(Derivation {
+                    base: base.to_owned(),
+                    suffix,
+                    parent: parent.cloned().map(Box::new),
+                }),
+                score: PRODUCTIVE_SCORE,
+            });
         }
     }
 
@@ -175,6 +265,7 @@ impl Analyzer {
         Some(Derivation {
             base: base.to_owned(),
             suffix,
+            parent: None,
         })
     }
 }

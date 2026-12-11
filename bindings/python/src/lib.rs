@@ -10,6 +10,15 @@ struct Derivation {
     suffix: &'static str,
 }
 
+impl From<&kaz_morph_core::Derivation> for Derivation {
+    fn from(step: &kaz_morph_core::Derivation) -> Self {
+        Self {
+            base: step.base.clone(),
+            suffix: step.suffix,
+        }
+    }
+}
+
 /// Python wrapper for MorphAnalysis result.
 #[pyclass(from_py_object)]
 #[derive(Clone)]
@@ -40,12 +49,16 @@ struct MorphResult {
     negation: bool,
     #[pyo3(get)]
     derivation: Option<Derivation>,
+    /// Word-forming steps from the root towards the lemma.
+    #[pyo3(get)]
+    derivation_steps: Vec<Derivation>,
 }
 
 fn morph_results(readings: Vec<MorphAnalysis>) -> Vec<MorphResult> {
     readings
         .into_iter()
         .map(|r| MorphResult {
+            derivation_steps: r.derivation_steps().map(Derivation::from).collect(),
             lemma: r.lemma,
             pos: format!("{:?}", r.pos),
             case: r.features.case.map(|c| format!("{c:?}")),
