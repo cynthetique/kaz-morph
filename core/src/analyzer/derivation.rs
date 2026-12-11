@@ -5,6 +5,7 @@ use crate::phonology::{vowel_group, VowelGroup};
 use crate::types::{Case, Derivation, MorphAnalysis, Pos, Possession};
 
 const ATTRIBUTIVE: &[&str] = &["лы", "лі", "ды", "ді", "ты", "ті"];
+const PRIVATIVE: &[&str] = &["сыз", "сіз"];
 
 fn split_suffix<'a>(lemma: &'a str, suffixes: &[&'static str]) -> Option<(&'a str, &'static str)> {
     suffixes.iter().find_map(|&suffix| {
@@ -73,10 +74,18 @@ pub(super) fn split_agent_suffix(lemma: &str) -> Option<(&str, &'static str)> {
 
 impl Analyzer {
     fn adjective_derivation(&self, lemma: &str) -> Option<Derivation> {
-        let (base, suffix) = split_suffix(lemma, ATTRIBUTIVE)?;
-        if noun_harmony(base) != vowel_group(suffix)
-            || !plural_initial(base).is_some_and(|c| suffix.starts_with(c))
-        {
+        let (base, suffix) = match lemma.chars().next_back()? {
+            'з' => split_suffix(lemma, PRIVATIVE)?,
+            'ы' | 'і' => {
+                let (base, suffix) = split_suffix(lemma, ATTRIBUTIVE)?;
+                if !plural_initial(base).is_some_and(|c| suffix.starts_with(c)) {
+                    return None;
+                }
+                (base, suffix)
+            }
+            _ => return None,
+        };
+        if noun_harmony(base) != vowel_group(suffix) {
             return None;
         }
         let senses = self.lexicon.lookup(base)?;

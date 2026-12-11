@@ -123,3 +123,81 @@ fn attributive_endings_require_harmony_a_noun_base_and_valid_declension() {
         .iter()
         .any(|r| r.lemma == "қал" && r.pos == Pos::Verb));
 }
+
+#[test]
+fn privative_adjectives_take_nominal_endings_after_the_suffix() {
+    let lex = Lexicon::from_tsv("жұмыс\tNoun\nсу\tNoun\nүй\tNoun\nкүш\tNoun\nзаң\tNoun");
+    for a in [Analyzer::with_lexicon(lex), Analyzer::full()] {
+        for (word, base, suffix) in [
+            ("жұмыссыз", "жұмыс", "сыз"),
+            ("сусыз", "су", "сыз"),
+            ("заңсыз", "заң", "сыз"),
+            ("үйсіз", "үй", "сіз"),
+            ("күшсіз", "күш", "сіз"),
+        ] {
+            check(
+                &a,
+                word,
+                word,
+                Pos::Adjective,
+                &Features::default(),
+                base,
+                suffix,
+            );
+        }
+        check(
+            &a,
+            "Жұмыссыздардың",
+            "жұмыссыз",
+            Pos::Adjective,
+            &Features {
+                case: Some(Case::Genitive),
+                number: Some(Number::Plural),
+                ..Features::default()
+            },
+            "жұмыс",
+            "сыз",
+        );
+        check(
+            &a,
+            "үйсіздерге",
+            "үйсіз",
+            Pos::Adjective,
+            &Features {
+                case: Some(Case::Dative),
+                number: Some(Number::Plural),
+                ..Features::default()
+            },
+            "үй",
+            "сіз",
+        );
+    }
+}
+
+#[test]
+fn privatives_do_not_replace_a_pronoun_or_personal_ending() {
+    let a = Analyzer::full();
+    assert_eq!(a.analyze("сіз")[0].pos, Pos::Pronoun);
+    let rs = a.analyze("келесіз");
+    assert!(rs
+        .iter()
+        .any(|r| r.lemma == "кел" && r.pos == Pos::Verb && r.derivation.is_none()));
+    let lex = Lexicon::from_tsv("су\tNoun\nүй\tNoun\nкел\tVerb\nжұмыссыз\tAdjective");
+    let a = Analyzer::with_lexicon(lex);
+    for word in [
+        "сыз",
+        "сіз",
+        "сусіз",
+        "үйсыз",
+        "келсіз",
+        "бейтаныссыз",
+        "жұмыссыз",
+        "сусызлер",
+        "үйсіздіңде",
+    ] {
+        assert!(
+            a.analyze(word).iter().all(|r| r.derivation.is_none()),
+            "{word}"
+        );
+    }
+}
