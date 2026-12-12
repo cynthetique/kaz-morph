@@ -32,6 +32,15 @@ impl Analyzer {
                     }
                     (Pos::Postposition, "кейін") => has_case(Case::Ablative),
                     (Pos::Postposition, "дейін") => has_case(Case::Dative),
+                    (Pos::Conjunction, "мен") => {
+                        // In күн мен түннің the last noun carries the group's case.
+                        left.first()
+                            .is_some_and(|l| is_nominal(l) && l.features.case.is_none())
+                            && sentence
+                                .get(i + 1)
+                                .and_then(|next| next.first())
+                                .is_some_and(is_nominal)
+                    }
                     _ => false,
                 });
             if let Some(index) = preferred {
@@ -45,6 +54,10 @@ impl Analyzer {
         }
         sentence
     }
+}
+
+fn is_nominal(reading: &MorphAnalysis) -> bool {
+    reading.pos == Pos::Noun || reading.features.verb_form == Some(VerbForm::VerbalNoun)
 }
 
 fn prefer_finite_auxiliary(readings: &mut [MorphAnalysis]) {

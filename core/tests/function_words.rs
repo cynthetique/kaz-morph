@@ -5,9 +5,10 @@ fn packaged_function_words_keep_homonyms() {
     for analyzer in [Analyzer::new(), Analyzer::full()] {
         assert_eq!(analyzer.analyze("және")[0].pos, Pos::Conjunction);
         assert_eq!(analyzer.analyze("үшін")[0].pos, Pos::Postposition);
-        let men = analyzer.analyze_tokens(&["күн", "мен", "түн"]);
-        assert_eq!(men[1][0].pos, Pos::Pronoun);
-        assert!(men[1].iter().any(|r| r.pos == Pos::Conjunction));
+        let men = analyzer.analyze("мен");
+        assert_eq!(men[0].pos, Pos::Pronoun);
+        assert!(men.iter().any(|r| r.pos == Pos::Conjunction));
+        assert!(men.iter().any(|r| r.pos == Pos::Postposition));
         let after = analyzer.analyze("соң");
         assert_eq!(after[0].pos, Pos::Noun);
         assert!(after.iter().any(|r| r.pos == Pos::Postposition));

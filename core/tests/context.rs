@@ -73,6 +73,73 @@ fn case_government_is_local_and_directional() {
 }
 
 #[test]
+fn men_joins_nominals_including_a_verbal_noun() {
+    assert_promoted(&Analyzer::new(), &["бала", "мен", "әке"], 1, |r| {
+        r.pos == Pos::Conjunction
+    });
+    let a = Analyzer::full();
+    for words in [
+        ["күн", "мен", "түн"],
+        ["күн", "мен", "түннің"],
+        ["анам", "мен", "әкем"],
+        ["абдырау", "мен", "абыржу"],
+        ["абыржу", "МЕН", "абдырау"],
+    ] {
+        assert_promoted(&a, &words, 1, |r| r.pos == Pos::Conjunction);
+    }
+
+    let tokens = [
+        "Парламентте",
+        "мен",
+        "сөз",
+        "сөйлегеннен",
+        "кейін",
+        "абдырау",
+        "мен",
+        "абыржу",
+        "болды",
+        ".",
+    ];
+    let sentence = a.analyze_tokens(&tokens);
+    assert_eq!(sentence[1], a.analyze("мен"));
+    assert_eq!(sentence[1][0].pos, Pos::Pronoun);
+    assert_eq!(sentence[4][0].pos, Pos::Postposition);
+    assert_eq!(sentence[6][0].pos, Pos::Conjunction);
+}
+
+#[test]
+fn men_needs_two_neighbors_and_an_unmarked_left_nominal() {
+    let a = Analyzer::full();
+    for tokens in [
+        &["Мен", "оқушы"][..],
+        &["күн", "мен"],
+        &["күнді", "мен", "түн"],
+        &["үйде", "мен", "кітап"],
+        &["күн", "мен", "келдім"],
+        &["күн", ",", "мен", "түн"],
+        &["күн", "мен", ".", "түн"],
+        &["күн", "мен", "xyz"],
+        &["xyz", "мен", "түн"],
+    ] {
+        let index = tokens
+            .iter()
+            .position(|w| matches!(*w, "мен" | "Мен"))
+            .unwrap();
+        assert_eq!(
+            a.analyze_tokens(tokens)[index],
+            a.analyze("мен"),
+            "{tokens:?}"
+        );
+    }
+    let lexicon = Lexicon::from_tsv("күн\tNoun\nмен\tPronoun\nмен\tPostposition\nтүн\tNoun");
+    let a = Analyzer::with_lexicon(lexicon);
+    assert_eq!(
+        a.analyze_tokens(&["күн", "мен", "түн"])[1],
+        a.analyze("мен")
+    );
+}
+
+#[test]
 fn promotes_the_auxiliary_after_an_ambiguous_converb() {
     let analyzer = Analyzer::full();
     let left = analyzer.analyze("Алып");
