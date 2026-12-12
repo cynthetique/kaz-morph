@@ -1,5 +1,5 @@
 use super::Analyzer;
-use crate::types::{Case, MorphAnalysis, Pos, VerbForm};
+use crate::types::{Case, MorphAnalysis, Pos, Possession, VerbForm};
 
 impl Analyzer {
     /// Analyze one tokenized sentence, returning one list of readings per input token.
@@ -32,14 +32,16 @@ impl Analyzer {
                     }
                     (Pos::Postposition, "кейін") => has_case(Case::Ablative),
                     (Pos::Postposition, "дейін") => has_case(Case::Dative),
+                    (Pos::Noun, _) => year_in_date(r, &tokens[..i]),
                     (Pos::Conjunction, "мен") => {
-                        // In күн мен түннің the last noun carries the group's case.
-                        left.first()
-                            .is_some_and(|l| is_nominal(l) && l.features.case.is_none())
-                            && sentence
-                                .get(i + 1)
-                                .and_then(|next| next.first())
-                                .is_some_and(is_nominal)
+                        let right = sentence.get(i + 1).and_then(|next| next.first());
+                        // The right noun can carry the case of the whole group.
+                        // A date on the left is a time adjunct in 2007 жылы мен ...
+                        left.first().is_some_and(|prev| {
+                            is_nominal(prev)
+                                && prev.features.case.is_none()
+                                && !year_in_date(prev, &tokens[..i - 1])
+                        }) && right.is_some_and(is_nominal)
                     }
                     _ => false,
                 });
@@ -54,6 +56,16 @@ impl Analyzer {
         }
         sentence
     }
+}
+
+fn year_in_date(reading: &MorphAnalysis, preceding: &[&str]) -> bool {
+    reading.lemma == "жыл"
+        && reading.features.possession == Some(Possession::P3Sg)
+        && reading.features.case.is_none()
+        && reading.features.number.is_none()
+        && preceding.last().is_some_and(|token| {
+            token.len() == 4 && !token.starts_with('0') && token.bytes().all(|b| b.is_ascii_digit())
+        })
 }
 
 fn is_nominal(reading: &MorphAnalysis) -> bool {
