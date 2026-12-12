@@ -13,6 +13,10 @@ pub(super) struct Declension<'a> {
 }
 
 impl Declension<'_> {
+    pub(super) fn is_bare(self) -> bool {
+        self.plural.is_empty() && self.possessive.0.is_none() && self.case.0.is_none()
+    }
+
     pub(super) fn required_harmony(self) -> Option<VowelGroup> {
         let case_ending = if self.case.0 == Some(Case::Instrumental) {
             ""
@@ -75,7 +79,7 @@ impl Analyzer {
         results: &mut Vec<MorphAnalysis>,
     ) {
         let poss = endings.possessive.0;
-        if endings.plural.is_empty() && poss.is_none() && endings.case.0.is_none() {
+        if endings.is_bare() {
             return; // Direct lexicon lookup handles the bare form.
         }
         let pos = if matches!(lemma, "кім" | "не" | "ешкім" | "әркім" | "өз") {

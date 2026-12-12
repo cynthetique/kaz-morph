@@ -5,6 +5,7 @@ use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen(typescript_custom_section)]
 const MORPH_RESULT_TYPE: &str = r#"
+export interface DerivationStep { base: string; suffix: string; }
 export interface MorphResult {
     lemma: string;
     pos: string;
@@ -19,7 +20,9 @@ export interface MorphResult {
     voices: string[];
     person: string | undefined;
     negation: boolean;
-    derivation?: { base: string; suffix: string };
+    derivation?: DerivationStep;
+    /** Word-forming steps from the root towards the lemma. */
+    derivation_steps: DerivationStep[];
 }
 "#;
 
@@ -39,6 +42,7 @@ struct MorphResult {
     negation: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     derivation: Option<Derivation>,
+    derivation_steps: Vec<Derivation>,
 }
 
 #[derive(Serialize)]
@@ -47,10 +51,20 @@ struct Derivation {
     suffix: &'static str,
 }
 
+impl From<&kaz_morph_core::Derivation> for Derivation {
+    fn from(step: &kaz_morph_core::Derivation) -> Self {
+        Self {
+            base: step.base.clone(),
+            suffix: step.suffix,
+        }
+    }
+}
+
 fn word_results(readings: Vec<MorphAnalysis>) -> Vec<MorphResult> {
     readings
         .into_iter()
         .map(|r| MorphResult {
+            derivation_steps: r.derivation_steps().map(Derivation::from).collect(),
             lemma: r.lemma,
             pos: format!("{:?}", r.pos),
             case: r.features.case.map(|c| format!("{c:?}")),

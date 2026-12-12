@@ -14,6 +14,15 @@ def fields(readings):
 
 
 class ContextTests(unittest.TestCase):
+    def test_derived_lemma_keeps_case_and_ordered_steps(self):
+        analyzer = Analyzer.full()
+        r = analyzer.analyze("жұмыссыздықтың")[0]
+        self.assertEqual((r.lemma, r.pos, r.case), ("жұмыссыздық", "Noun", "Genitive"))
+        self.assertEqual((r.derivation.base, r.derivation.suffix), ("жұмыссыз", "дық"))
+        self.assertEqual([(d.base, d.suffix) for d in r.derivation_steps],
+                         [("жұмыс", "сыз"), ("жұмыссыз", "дық")])
+        self.assertEqual(analyzer.analyze("сіз")[0].derivation_steps, [])
+
     def test_voice_chain_keeps_the_outer_voice_and_lexical_reading(self):
         analyzer = Analyzer.full()
         readings = analyzer.analyze("жаздырылды")
