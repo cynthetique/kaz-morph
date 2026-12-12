@@ -594,6 +594,76 @@ fn crossed_harmony_cannot_license_an_outer_suffix() {
 }
 
 #[test]
+fn nominal_endings_disambiguate_past_tense_homonyms() {
+    let lex = Lexicon::from_tsv("жаз\tVerb\nжаз\tNoun\nкел\tVerb");
+    for a in [Analyzer::with_lexicon(lex), Analyzer::full()] {
+        let past = a.analyze("жаздық");
+        assert_eq!(past[0].lemma, "жаз");
+        assert_eq!(past[0].features.tense, Some(kaz_morph::Tense::PastDefinite));
+        assert!(past.iter().all(|r| r.derivation.is_none()));
+
+        for (word, number, case, possession) in [
+            ("жаздықтар", Some(Number::Plural), None, None),
+            (
+                "жаздықтарды",
+                Some(Number::Plural),
+                Some(Case::Accusative),
+                None,
+            ),
+            ("жаздықтың", None, Some(Case::Genitive), None),
+            ("жаздыққа", None, Some(Case::Dative), None),
+            ("жаздығы", None, None, Some(Possession::P3Sg)),
+        ] {
+            check(
+                &a,
+                word,
+                "жаздық",
+                Pos::Adjective,
+                &Features {
+                    number,
+                    case,
+                    possession,
+                    ..Features::default()
+                },
+                "жаз",
+                "дық",
+            );
+        }
+        for word in [
+            "келдіктер",
+            "жаздықлар",
+            "жаздықға",
+            "жаздықтыға",
+            "жаздығтар",
+        ] {
+            let rs = a.analyze(word);
+            assert!(rs.iter().all(|r| r.derivation.is_none()), "{word}: {rs:?}");
+        }
+    }
+}
+
+#[test]
+fn past_homonyms_keep_attested_nominal_categories() {
+    let a = Analyzer::full();
+    for (word, lemma) in [
+        ("бастығы", "бастық"),
+        ("бастығына", "бастық"),
+        ("ашықтығында", "ашықтық"),
+    ] {
+        let rs = a.analyze(word);
+        assert!(
+            rs.iter().any(|r| r.lemma == lemma && r.pos == Pos::Noun),
+            "{word}"
+        );
+        assert!(
+            rs.iter()
+                .all(|r| r.lemma != lemma || r.pos != Pos::Adjective),
+            "{word}"
+        );
+    }
+}
+
+#[test]
 fn nominal_derivation_rejects_bad_boundaries_and_preserves_finite_verbs() {
     let a = Analyzer::with_lexicon(Lexicon::from_tsv(
         "кел\tVerb\nжаз\tVerb\nжаз\tNoun\nдос\tNoun\nжұмыс\tNoun\nмемлекет\tNoun\nқала\tNoun",

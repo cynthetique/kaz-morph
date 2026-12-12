@@ -171,8 +171,9 @@ impl Analyzer {
         }
         let lexical = self.lexicon.lookup(lemma).unwrap_or_default();
         let attested = |p| lexical.iter().any(|e| e.pos == p);
+        let known_nominal = attested(Pos::Noun) || attested(Pos::Adjective);
         let (base, suffix) = self
-            .compound_suffix(lemma, base, attested(Pos::Noun) || attested(Pos::Adjective))
+            .compound_suffix(lemma, base, known_nominal)
             .unwrap_or((base, suffix));
         let senses = self.lexicon.lookup(base).unwrap_or_default();
         let has = |p| senses.iter().any(|e| e.pos == p);
@@ -184,7 +185,11 @@ impl Analyzer {
         if !from_noun && !from_adjective_or_numeral {
             return;
         }
-        let also_past = suffix.starts_with(['д', 'т']) && has(Pos::Verb);
+        // жаздық can be a past verb, but жаздық-тар cannot. For a known
+        // homonym such as бастық, keep only its attested nominal categories.
+        let require_lexical_pos = suffix.starts_with(['д', 'т'])
+            && has(Pos::Verb)
+            && (endings.is_bare() || known_nominal);
         let features = endings.features();
         // From a noun, -лық can give a relational adjective or a noun.
         // Inflected forms favor the noun when neither reading is in the dictionary.
@@ -194,7 +199,7 @@ impl Analyzer {
             [Pos::Noun, Pos::Adjective]
         };
         for pos in order {
-            if also_past && !attested(pos) {
+            if require_lexical_pos && !attested(pos) {
                 continue;
             }
             let parent = match pos {
