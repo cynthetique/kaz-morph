@@ -73,6 +73,33 @@ fn derivation_preserves_accusatives_and_existing_lexical_adjectives() {
 }
 
 #[test]
+fn bare_accusatives_keep_the_vowel_after_n() {
+    let a = Analyzer::full();
+    for (lemma, bare, possessed) in [
+        ("білімді", "білімдіні", "білімдісін"),
+        ("қанатты", "қанаттыны", "қанаттысын"),
+        ("күшті", "күштіні", "күштісін"),
+        ("өнерлі", "өнерліні", "өнерлісін"),
+        ("пайдалы", "пайдалыны", "пайдалысын"),
+        ("қуатты", "қуаттыны", "қуаттысын"),
+        ("сүтті", "сүттіні", "сүттісін"),
+        ("таулы", "таулыны", "таулысын"),
+    ] {
+        let accusative = |word: &str, poss| {
+            a.analyze(word).iter().any(|r| {
+                r.lemma == lemma
+                    && r.pos == Pos::Adjective
+                    && r.features.case == Some(Case::Accusative)
+                    && r.features.possession == poss
+            })
+        };
+        assert!(!accusative(&format!("{lemma}н"), None), "{lemma}н");
+        assert!(accusative(bare, None), "{bare}");
+        assert!(accusative(possessed, Some(Possession::P3Sg)), "{possessed}");
+    }
+}
+
+#[test]
 fn a_genitive_does_not_invent_an_adjective_with_a_possessor() {
     let a = Analyzer::with_lexicon(Lexicon::from_tsv(
         "халық\tNoun\nсүт\tNoun\nсүтті\tAdjective",

@@ -36,6 +36,9 @@ impl Analyzer {
                 .chain([(without_case, None)])
                 .chain(vowel_possessive(without_case).map(|(stem, person)| (stem, Some(person))));
             for (without_possession, poss) in after_poss {
+                if requires_possession && poss.is_none() {
+                    continue;
+                }
                 let poss_ending = &without_case[without_possession.len()..];
                 let plural_split = split_plural(without_possession);
                 for (base, plural) in plural_split.into_iter().chain([(without_possession, "")]) {
@@ -61,7 +64,7 @@ impl Analyzer {
                         continue;
                     }
                     poss_harmony.or(case_harmony)
-                } else if requires_possession || !regular_case {
+                } else if !regular_case {
                     continue;
                 } else {
                     None
