@@ -1,4 +1,76 @@
-use kaz_morph::{lexicon::Lexicon, Analyzer, Pos, Tense, VerbForm};
+use kaz_morph::{lexicon::Lexicon, Analyzer, MorphAnalysis, Pos, Tense, VerbForm};
+
+fn assert_promoted(
+    analyzer: &Analyzer,
+    tokens: &[&str],
+    position: usize,
+    matches: impl Fn(&MorphAnalysis) -> bool,
+) {
+    let mut expected = analyzer.analyze(tokens[position]);
+    let index = expected.iter().position(matches).unwrap();
+    assert!(index > 0, "{tokens:?}");
+    let promoted = expected.remove(index);
+    expected.insert(0, promoted);
+    assert_eq!(
+        analyzer.analyze_tokens(tokens)[position],
+        expected,
+        "{tokens:?}"
+    );
+}
+
+#[test]
+fn a_matching_case_selects_the_postposition() {
+    let a = Analyzer::full();
+    for pair in [
+        ["түстен", "кейін"],
+        ["Содан", "кейін"],
+        ["съезінен", "кейін"],
+        ["келуден", "кейін"],
+        ["сөйлегеннен", "КЕЙІН"],
+        ["жұмыстан", "соң"],
+        ["келген", "соң"],
+        ["кешке", "дейін"],
+        ["бүгінге", "дейін"],
+        ["мектепке", "Дейін"],
+    ] {
+        assert_promoted(&a, &pair, 1, |r| r.pos == Pos::Postposition);
+    }
+}
+
+#[test]
+fn a_temporal_clause_can_be_followed_by_a_personal_pronoun() {
+    let a = Analyzer::full();
+    let readings = a.analyze_tokens(&["қалған", "соң", "мен", "алдыңызды"]);
+    assert_eq!(readings[1][0].pos, Pos::Postposition);
+    assert_eq!(readings[2], a.analyze("мен"));
+}
+
+#[test]
+fn case_government_is_local_and_directional() {
+    let a = Analyzer::full();
+    for pair in [
+        ["мектептен", "дейін"],
+        ["үйге", "кейін"],
+        ["үй", "кейін"],
+        ["үйге", "соң"],
+        ["келгенді", "соң"],
+        ["мектептен", "кейіннен"],
+        ["сабақтан", "үшін"],
+    ] {
+        assert_eq!(
+            a.analyze_tokens(&pair),
+            pair.map(|w| a.analyze(w)),
+            "{pair:?}"
+        );
+    }
+    for between in [".", ",", "", "xyz"] {
+        let tokens = ["сабақтан", between, "кейін"];
+        assert_eq!(a.analyze_tokens(&tokens), tokens.map(|w| a.analyze(w)));
+    }
+    let lexicon = Lexicon::from_tsv("үй\tNoun\nкейін\tAdverb\nкейін\tNoun");
+    let a = Analyzer::with_lexicon(lexicon);
+    assert_eq!(a.analyze_tokens(&["үйден", "кейін"])[1], a.analyze("кейін"));
+}
 
 #[test]
 fn promotes_the_auxiliary_after_an_ambiguous_converb() {

@@ -1,5 +1,5 @@
 use super::Analyzer;
-use crate::types::{MorphAnalysis, Pos, VerbForm};
+use crate::types::{Case, MorphAnalysis, Pos, VerbForm};
 
 impl Analyzer {
     /// Analyze one tokenized sentence, returning one list of readings per input token.
@@ -15,17 +15,33 @@ impl Analyzer {
     /// assert!(readings[2].is_empty());
     /// ```
     pub fn analyze_tokens(&self, tokens: &[&str]) -> Vec<Vec<MorphAnalysis>> {
-        let mut sentence = Vec::with_capacity(tokens.len());
-        let mut follows_converb = false;
-        for token in tokens {
-            let mut readings = self.analyze(token);
-            if follows_converb {
-                prefer_finite_auxiliary(&mut readings);
+        let mut sentence: Vec<_> = tokens.iter().map(|word| self.analyze(word)).collect();
+        for i in 1..sentence.len() {
+            let readings = &sentence[i];
+            if readings.len() < 2 {
+                continue;
             }
-            follows_converb = readings
+            let left = &sentence[i - 1];
+            // In түстен кейін the ablative of түс follows a verb in the reading list.
+            let has_case = |case| left.iter().any(|r| r.features.case == Some(case));
+            let preferred = readings
                 .iter()
-                .any(|r| r.pos == Pos::Verb && r.features.verb_form == Some(VerbForm::Converb));
-            sentence.push(readings);
+                .position(|r| match (r.pos, r.lemma.as_str()) {
+                    (Pos::Postposition, "соң") => {
+                        has_case(Case::Ablative) || left.iter().any(is_bare_past_participle)
+                    }
+                    (Pos::Postposition, "кейін") => has_case(Case::Ablative),
+                    (Pos::Postposition, "дейін") => has_case(Case::Dative),
+                    _ => false,
+                });
+            if let Some(index) = preferred {
+                sentence[i][..=index].rotate_right(1);
+            } else if left
+                .iter()
+                .any(|r| r.pos == Pos::Verb && r.features.verb_form == Some(VerbForm::Converb))
+            {
+                prefer_finite_auxiliary(&mut sentence[i]);
+            }
         }
         sentence
     }
@@ -55,4 +71,12 @@ fn prefer_finite_auxiliary(readings: &mut [MorphAnalysis]) {
         return;
     }
     readings[..=index].rotate_right(1);
+}
+
+fn is_bare_past_participle(reading: &MorphAnalysis) -> bool {
+    let f = &reading.features;
+    f.verb_form == Some(VerbForm::PastParticiple)
+        && f.case.is_none()
+        && f.number.is_none()
+        && f.possession.is_none()
 }
