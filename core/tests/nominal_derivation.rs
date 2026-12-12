@@ -452,6 +452,148 @@ fn ordered_steps_work_with_only_the_root_in_the_dictionary() {
 }
 
 #[test]
+fn noun_harmony_applies_to_derived_words_and_their_inflections() {
+    let lex = Lexicon::from_tsv(
+        "зиян\tNoun\nқиял\tNoun\nпияз\tNoun\nбанк\tNoun\nцифр\tNoun\nмұхит\tNoun",
+    );
+    for a in [Analyzer::with_lexicon(lex), Analyzer::full()] {
+        for (word, base, suffix) in [
+            ("зиянды", "зиян", "ды"),
+            ("зиянсыз", "зиян", "сыз"),
+            ("қиялсыз", "қиял", "сыз"),
+            ("пиязды", "пияз", "ды"),
+            ("қиялдық", "қиял", "дық"),
+            ("банктік", "банк", "тік"),
+            ("цифрлық", "цифр", "лық"),
+            ("мұхиттық", "мұхит", "тық"),
+        ] {
+            check(
+                &a,
+                word,
+                word,
+                Pos::Adjective,
+                &Features::default(),
+                base,
+                suffix,
+            );
+        }
+        for (word, base, case) in [
+            ("зиянды", "зиян", Case::Accusative),
+            ("зиянның", "зиян", Case::Genitive),
+            ("банктің", "банк", Case::Genitive),
+            ("цифрға", "цифр", Case::Dative),
+        ] {
+            assert!(
+                a.analyze(word).iter().any(|r| r.lemma == base
+                    && r.pos == Pos::Noun
+                    && r.features.case == Some(case)
+                    && r.derivation.is_none()),
+                "{word}"
+            );
+        }
+        let rs = a.analyze("зиянсыздығы");
+        assert!(
+            rs.iter().any(|r| r.lemma == "зиянсыздық"
+                && r.features.possession == Some(Possession::P3Sg)
+                && r.derivation_steps()
+                    .map(|s| (s.base.as_str(), s.suffix))
+                    .eq([("зиян", "сыз"), ("зиянсыз", "дық")])),
+            "{rs:?}"
+        );
+    }
+}
+
+#[test]
+fn final_ya_takes_vowel_stem_case_endings() {
+    let a = Analyzer::full();
+    for (word, case) in [
+        ("компанияны", Case::Accusative),
+        ("компанияның", Case::Genitive),
+        ("компанияға", Case::Dative),
+    ] {
+        assert!(
+            a.analyze(word).iter().any(|r| {
+                r.lemma == "компания" && r.pos == Pos::Noun && r.features.case == Some(case)
+            }),
+            "{word}"
+        );
+    }
+    for word in [
+        "компанияды",
+        "компаниядың",
+        "компанияна",
+        "компанияні",
+        "компанияге",
+    ] {
+        assert!(
+            a.analyze(word).iter().all(|r| r.lemma != "компания"),
+            "{word}"
+        );
+    }
+}
+
+#[test]
+fn harmony_keeps_existing_nouns_and_verbal_nouns_distinct() {
+    let a = Analyzer::full();
+    for word in ["әмиянымды", "әмиянімді"] {
+        assert!(
+            a.analyze(word).iter().any(|r| r.lemma == "әмиян"
+                && r.features.case == Some(Case::Accusative)
+                && r.features.possession == Some(Possession::P1Sg)),
+            "{word}"
+        );
+    }
+    assert!(a
+        .analyze("көмірсулар")
+        .iter()
+        .any(|r| r.lemma == "көмірсу" && r.features.number == Some(Number::Plural)));
+    for word in ["көруіміз", "келуі", "жөндеуден"] {
+        assert_eq!(
+            a.analyze(word)[0].features.verb_form,
+            Some(kaz_morph::VerbForm::VerbalNoun),
+            "{word}"
+        );
+    }
+}
+
+#[test]
+fn crossed_harmony_cannot_license_an_outer_suffix() {
+    let a = Analyzer::full();
+    for word in [
+        "зиянді",
+        "зиянсіз",
+        "зиянсіздік",
+        "зиянсіздігі",
+        "зиянділік",
+        "қиялсіз",
+        "қиялдік",
+        "пиязді",
+        "банктық",
+        "банктыққа",
+        "цифрлік",
+        "цифрлі",
+        "цифрліктен",
+        "мұхиттік",
+    ] {
+        let rs = a.analyze(word);
+        assert!(rs.iter().all(|r| r.derivation.is_none()), "{word}: {rs:?}");
+    }
+    for (word, root) in [
+        ("зиянді", "зиян"),
+        ("зияннің", "зиян"),
+        ("банктың", "банк"),
+        ("цифрге", "цифр"),
+    ] {
+        assert!(
+            a.analyze(word)
+                .iter()
+                .all(|r| r.lemma != root || r.pos != Pos::Noun),
+            "{word}"
+        );
+    }
+}
+
+#[test]
 fn nominal_derivation_rejects_bad_boundaries_and_preserves_finite_verbs() {
     let a = Analyzer::with_lexicon(Lexicon::from_tsv(
         "кел\tVerb\nжаз\tVerb\nжаз\tNoun\nдос\tNoun\nжұмыс\tNoun\nмемлекет\tNoun\nқала\tNoun",

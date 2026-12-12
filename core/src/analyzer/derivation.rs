@@ -283,7 +283,7 @@ impl Analyzer {
                 (VowelGroup::Front, "шы")
             };
             // A verb can take the request particle -шы/-ші (e.g. жазшы).
-            if entries.iter().any(|e| e.pos == Pos::Verb) || vowel_group(base) != Some(harmony) {
+            if entries.iter().any(|e| e.pos == Pos::Verb) || noun_harmony(base) != Some(harmony) {
                 return None;
             }
             // Attested loanword spelling takes precedence: тарихшы.

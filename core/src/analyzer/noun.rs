@@ -25,7 +25,7 @@ impl Analyzer {
         let possessed = strip_possessed_case(word).map(|(stem, case)| (stem, Some(case), true));
         for (without_case, case, requires_possession) in cases.chain(possessed) {
             let case_ending = &word[without_case.len()..];
-            let regular_case = phonology::is_valid_suffix(without_case, case_ending);
+            let regular_case = case.is_none_or(|c| noun_case_fits(without_case, c, case_ending));
             let case_harmony = if case == Some(Case::Instrumental) {
                 None // -мен/-бен has the same vowel after front and back stems.
             } else {
@@ -134,7 +134,11 @@ impl Analyzer {
                 } else {
                     noun_harmony(&variant)
                 };
-                if harmony != Some(required) {
+                // Both әмияным and әмиянім occur with possessive suffixes.
+                let front_variant = variant == "әмиян"
+                    && features.number.is_none()
+                    && required == phonology::VowelGroup::Front;
+                if harmony != Some(required) && !front_variant {
                     continue;
                 }
             }
@@ -237,19 +241,37 @@ pub(super) fn vowel_final(stem: &str) -> bool {
 }
 
 pub(super) fn noun_harmony(stem: &str) -> Option<phonology::VowelGroup> {
-    use phonology::VowelGroup::Back;
-    if stem == "елу" {
-        return Some(phonology::VowelGroup::Front); // елуге, елулер
-    }
-    // Final у after a vowel is a glide: күйеу-і.
-    let stem = stem
+    // A glide follows the last vowel in күйеу-і, but у is syllabic in көмірсу-лар.
+    let base = stem
         .strip_suffix('у')
         .filter(|s| vowel_final(s))
         .unwrap_or(stem);
-    if stem.ends_with('я') || matches!(stem, "тарих" | "ми") {
+    harmony_override(base).or_else(|| phonology::vowel_group(base))
+}
+
+// These stems take a different vowel than the last simple vowel suggests.
+fn harmony_override(stem: &str) -> Option<phonology::VowelGroup> {
+    use phonology::VowelGroup::{Back, Front};
+    if stem == "елу" || stem.ends_with("нк") {
+        return Some(Front); // елуге, банктік
+    }
+    if matches!(stem, "тарих" | "ми" | "цифр" | "мұхит") {
         return Some(Back);
     }
-    phonology::vowel_group(stem)
+    // In зиян and компания, я supplies the last vowel of the stem.
+    let (_, tail) = stem.rsplit_once('я')?;
+    phonology::vowel_group(tail).is_none().then_some(Back)
+}
+
+fn noun_case_fits(stem: &str, case: Case, ending: &str) -> bool {
+    let Some(group) = harmony_override(stem) else {
+        return phonology::is_valid_suffix(stem, ending);
+    };
+    Declension {
+        case: (Some(case), ending),
+        ..Declension::default()
+    }
+    .fits(stem, Some(group))
 }
 
 fn harmony_fits(stem: &str, ending: &str) -> bool {
