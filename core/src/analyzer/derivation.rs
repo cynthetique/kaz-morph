@@ -8,6 +8,7 @@ use crate::types::{Case, Derivation, MorphAnalysis, Pos, Possession};
 const ATTRIBUTIVE: &[&str] = &["лы", "лі", "ды", "ді", "ты", "ті"];
 const PRIVATIVE: &[&str] = &["сыз", "сіз"];
 const NOMINAL: &[&str] = &["лық", "лік", "дық", "дік", "тық", "тік"];
+const COMPOUND: &[&str] = &["шылық", "шілік"];
 // A productive reading can coexist with a dictionary word or an inflected homonym.
 const PRODUCTIVE_SCORE: f32 = 0.2;
 
@@ -168,6 +169,11 @@ impl Analyzer {
         if !endings.fits(lemma, noun_harmony(lemma)) {
             return;
         }
+        let lexical = self.lexicon.lookup(lemma).unwrap_or_default();
+        let attested = |p| lexical.iter().any(|e| e.pos == p);
+        let (base, suffix) = self
+            .compound_suffix(lemma, base, attested(Pos::Noun) || attested(Pos::Adjective))
+            .unwrap_or((base, suffix));
         let senses = self.lexicon.lookup(base).unwrap_or_default();
         let has = |p| senses.iter().any(|e| e.pos == p);
         let agent = self.agent_derivation(base, has(Pos::Noun));
@@ -178,8 +184,6 @@ impl Analyzer {
         if !from_noun && !from_adjective_or_numeral {
             return;
         }
-        let lexical = self.lexicon.lookup(lemma).unwrap_or_default();
-        let attested = |p| lexical.iter().any(|e| e.pos == p);
         let also_past = suffix.starts_with(['д', 'т']) && has(Pos::Verb);
         let features = endings.features();
         // From a noun, -лық can give a relational adjective or a noun.
@@ -194,6 +198,7 @@ impl Analyzer {
                 continue;
             }
             let parent = match pos {
+                Pos::Adjective if COMPOUND.contains(&suffix) && !attested(pos) => continue,
                 Pos::Adjective if from_noun => agent.as_ref(),
                 Pos::Noun
                     if from_adjective_or_numeral
@@ -216,6 +221,46 @@ impl Analyzer {
                 score: PRODUCTIVE_SCORE,
             });
         }
+    }
+
+    fn compound_suffix<'a>(
+        &self,
+        lemma: &'a str,
+        intermediate: &str,
+        attested: bool,
+    ) -> Option<(&'a str, &'static str)> {
+        let (root, suffix) = split_suffix(lemma, COMPOUND)?;
+        if root.ends_with(['у', 'ю']) || noun_harmony(root) != vowel_group(suffix) {
+            return None;
+        }
+        // In жұртшылық the suffix is indivisible even though жұртшы exists.
+        // Elsewhere prefer a known agent (әнші → әншілік) over a longer suffix.
+        let bound = matches!(
+            root,
+            "адам"
+                | "жұрт"
+                | "шығарма"
+                | "құл"
+                | "қазақ"
+                | "қысым"
+                | "кем"
+                | "көп"
+                | "ай"
+        );
+        if !bound
+            && (!attested
+                || self
+                    .lexicon
+                    .lookup(intermediate)
+                    .is_some_and(|entries| entries.iter().any(|e| e.pos == Pos::Noun)))
+        {
+            return None;
+        }
+        self.lexicon
+            .lookup(root)?
+            .iter()
+            .any(|e| matches!(e.pos, Pos::Noun | Pos::Adjective))
+            .then_some((root, suffix))
     }
 
     pub(super) fn agent_derivation(&self, lemma: &str, attested: bool) -> Option<Derivation> {

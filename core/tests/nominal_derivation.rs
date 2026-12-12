@@ -287,6 +287,107 @@ fn nominal_suffixes_keep_the_derived_lemma_and_restore_final_stops() {
 }
 
 #[test]
+fn compound_suffixes_do_not_introduce_an_agent() {
+    let a = Analyzer::full();
+    for (word, root, suffix, case, possession) in [
+        ("адамшылыққа", "адам", "шылық", Some(Case::Dative), None),
+        (
+            "адамшылығын",
+            "адам",
+            "шылық",
+            Some(Case::Accusative),
+            Some(Possession::P3Sg),
+        ),
+        ("жұртшылық", "жұрт", "шылық", None, None),
+        ("құлшылық", "құл", "шылық", None, None),
+        (
+            "шығармашылығы",
+            "шығарма",
+            "шылық",
+            None,
+            Some(Possession::P3Sg),
+        ),
+        ("айырмашылық", "айырма", "шылық", None, None),
+        ("кемшілік", "кем", "шілік", None, None),
+        (
+            "бейбітшіліктің",
+            "бейбіт",
+            "шілік",
+            Some(Case::Genitive),
+            None,
+        ),
+    ] {
+        let lemma = format!("{root}{suffix}");
+        let rs = a.analyze(word);
+        assert!(
+            rs.iter().any(|r| r.lemma == lemma
+                && r.pos == Pos::Noun
+                && r.features.case == case
+                && r.features.possession == possession),
+            "{word}: {rs:?}"
+        );
+        for r in rs.iter().filter(|r| r.lemma == lemma) {
+            assert!(
+                r.derivation_steps()
+                    .map(|d| (d.base.as_str(), d.suffix))
+                    .eq([(root, suffix)]),
+                "{word}: {r:?}"
+            );
+        }
+    }
+    let minimal =
+        Analyzer::with_lexicon(Lexicon::from_tsv("адам\tNoun\nқұл\tNoun\nкем\tAdjective"));
+    for word in ["адамшылық", "құлшылық", "кемшілік"] {
+        let rs = minimal.analyze(word);
+        assert_eq!(rs.len(), 1, "{word}: {rs:?}");
+        assert_eq!(rs[0].pos, Pos::Noun);
+        assert_eq!(rs[0].derivation_steps().count(), 1);
+    }
+    for word in [
+        "адамшілік",
+        "адамшылік",
+        "құлшілігі",
+        "кемшылық",
+        "босшылық",
+    ] {
+        assert!(
+            minimal.analyze(word).iter().all(|r| r.derivation.is_none()),
+            "{word}"
+        );
+    }
+}
+
+#[test]
+fn occupational_nouns_keep_the_agent_step() {
+    let a = Analyzer::full();
+    for (word, root, agent) in [
+        ("әншілік", "ән", "әнші"),
+        ("балықшылық", "балық", "балықшы"),
+        ("егіншілік", "егін", "егінші"),
+        ("басшылық", "бас", "басшы"),
+    ] {
+        let readings = a.analyze(word);
+        let noun = readings
+            .iter()
+            .find(|r| r.pos == Pos::Noun && r.lemma == word)
+            .unwrap();
+        assert!(
+            noun.derivation_steps()
+                .map(|d| d.base.as_str())
+                .eq([root, agent]),
+            "{noun:?}"
+        );
+        assert!(
+            readings.iter().all(|r| r
+                .derivation
+                .as_ref()
+                .is_none_or(|d| !matches!(d.suffix, "шылық" | "шілік"))),
+            "{word}"
+        );
+    }
+}
+
+#[test]
 fn ordered_steps_work_with_only_the_root_in_the_dictionary() {
     let lex = Lexicon::from_tsv("жұмыс\tNoun\nбілім\tNoun\nән\tNoun");
     for a in [Analyzer::with_lexicon(lex), Analyzer::full()] {
