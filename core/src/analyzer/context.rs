@@ -1,5 +1,5 @@
 use super::Analyzer;
-use crate::types::{MorphAnalysis, Pos, VerbForm};
+use crate::types::{Case, MorphAnalysis, Pos, Possession, VerbForm};
 
 impl Analyzer {
     /// Analyze one tokenized sentence, returning one list of readings per input token.
@@ -15,20 +15,61 @@ impl Analyzer {
     /// assert!(readings[2].is_empty());
     /// ```
     pub fn analyze_tokens(&self, tokens: &[&str]) -> Vec<Vec<MorphAnalysis>> {
-        let mut sentence = Vec::with_capacity(tokens.len());
-        let mut follows_converb = false;
-        for token in tokens {
-            let mut readings = self.analyze(token);
-            if follows_converb {
-                prefer_finite_auxiliary(&mut readings);
+        let mut sentence: Vec<_> = tokens.iter().map(|word| self.analyze(word)).collect();
+        for i in 1..sentence.len() {
+            let readings = &sentence[i];
+            if readings.len() < 2 {
+                continue;
             }
-            follows_converb = readings
+            let left = &sentence[i - 1];
+            // In түстен кейін the ablative of түс follows a verb in the reading list.
+            let has_case = |case| left.iter().any(|r| r.features.case == Some(case));
+            let preferred = readings
                 .iter()
-                .any(|r| r.pos == Pos::Verb && r.features.verb_form == Some(VerbForm::Converb));
-            sentence.push(readings);
+                .position(|r| match (r.pos, r.lemma.as_str()) {
+                    (Pos::Postposition, "соң") => {
+                        has_case(Case::Ablative) || left.iter().any(is_bare_past_participle)
+                    }
+                    (Pos::Postposition, "кейін") => has_case(Case::Ablative),
+                    (Pos::Postposition, "дейін") => has_case(Case::Dative),
+                    (Pos::Noun, _) => year_in_date(r, &tokens[..i]),
+                    (Pos::Conjunction, "мен") => {
+                        let right = sentence.get(i + 1).and_then(|next| next.first());
+                        // The right noun can carry the case of the whole group.
+                        // A date on the left is a time adjunct in 2007 жылы мен ...
+                        left.first().is_some_and(|prev| {
+                            is_nominal(prev)
+                                && prev.features.case.is_none()
+                                && !year_in_date(prev, &tokens[..i - 1])
+                        }) && right.is_some_and(is_nominal)
+                    }
+                    _ => false,
+                });
+            if let Some(index) = preferred {
+                sentence[i][..=index].rotate_right(1);
+            } else if left
+                .iter()
+                .any(|r| r.pos == Pos::Verb && r.features.verb_form == Some(VerbForm::Converb))
+            {
+                prefer_finite_auxiliary(&mut sentence[i]);
+            }
         }
         sentence
     }
+}
+
+fn year_in_date(reading: &MorphAnalysis, preceding: &[&str]) -> bool {
+    reading.lemma == "жыл"
+        && reading.features.possession == Some(Possession::P3Sg)
+        && reading.features.case.is_none()
+        && reading.features.number.is_none()
+        && preceding.last().is_some_and(|token| {
+            token.len() == 4 && !token.starts_with('0') && token.bytes().all(|b| b.is_ascii_digit())
+        })
+}
+
+fn is_nominal(reading: &MorphAnalysis) -> bool {
+    reading.pos == Pos::Noun || reading.features.verb_form == Some(VerbForm::VerbalNoun)
 }
 
 fn prefer_finite_auxiliary(readings: &mut [MorphAnalysis]) {
@@ -55,4 +96,12 @@ fn prefer_finite_auxiliary(readings: &mut [MorphAnalysis]) {
         return;
     }
     readings[..=index].rotate_right(1);
+}
+
+fn is_bare_past_participle(reading: &MorphAnalysis) -> bool {
+    let f = &reading.features;
+    f.verb_form == Some(VerbForm::PastParticiple)
+        && f.case.is_none()
+        && f.number.is_none()
+        && f.possession.is_none()
 }
