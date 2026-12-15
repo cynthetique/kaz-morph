@@ -27,6 +27,9 @@ struct MorphResult {
     lemma: String,
     #[pyo3(get)]
     pos: String,
+    /// Word-level ranking weight before contextual reordering.
+    #[pyo3(get)]
+    score: f32,
     #[pyo3(get)]
     case: Option<String>,
     #[pyo3(get)]
@@ -61,6 +64,7 @@ fn morph_results(readings: Vec<MorphAnalysis>) -> Vec<MorphResult> {
             derivation_steps: r.derivation_steps().map(Derivation::from).collect(),
             lemma: r.lemma,
             pos: format!("{:?}", r.pos),
+            score: r.score,
             case: r.features.case.map(|c| format!("{c:?}")),
             number: r.features.number.map(|n| format!("{n:?}")),
             possession: r.features.possession.map(|p| format!("{p:?}")),

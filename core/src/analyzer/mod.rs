@@ -62,11 +62,13 @@ impl Analyzer {
         }
     }
 
+    /// Return all readings in descending score order, or an empty list for an unknown word.
+    /// Use [`Self::analyze_tokens`] when neighboring words can resolve an ambiguity.
     pub fn analyze(&self, word: &str) -> Vec<MorphAnalysis> {
         let word = word.to_lowercase();
         let mut results = Vec::new();
 
-        // 1. Direct lexicon hit
+        // Direct lexicon readings precede inflected ones with the same score.
         if let Some(entries) = self.lexicon.lookup(&word) {
             for e in entries {
                 results.push(MorphAnalysis {
@@ -93,31 +95,13 @@ impl Analyzer {
         let mut derived = Vec::new();
         self.try_nominals(&word, &mut results, &mut nonfinite, &mut derived);
 
-        // 3. Verb suffix stripping
         self.try_verb(&word, &mut results);
         // Барған also has a finite reading with the same score.
         nominal::append_verbs(&mut results, nonfinite);
 
-        // 4. Adjective (bare or substantivized)
         self.try_adjective(&word, &mut results);
         self.try_demonstrative(&word, &mut results);
 
-        // 5. Adverbs
-        if let Some(entries) = self.lexicon.lookup(&word) {
-            for e in entries {
-                if e.pos == Pos::Adverb {
-                    results.push(MorphAnalysis {
-                        lemma: e.lemma.clone(),
-                        pos: Pos::Adverb,
-                        features: Features::default(),
-                        derivation: None,
-                        score: 0.9,
-                    });
-                }
-            }
-        }
-
-        // 6. Irregular forms
         for form in IRREGULAR_FORMS.iter() {
             if word == form.surface {
                 results.push(MorphAnalysis {

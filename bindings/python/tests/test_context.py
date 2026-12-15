@@ -5,7 +5,7 @@ from kaz_morph import Analyzer, MorphResult
 
 FIELDS = (
     "lemma", "pos", "case", "number", "possession", "tense", "verb_form",
-    "mood", "voice", "person", "negation",
+    "mood", "voice", "person", "negation", "score",
 )
 
 
@@ -71,6 +71,24 @@ class ContextTests(unittest.TestCase):
         self.assertIsInstance(following[0], MorphResult)
         self.assertEqual((following[0].lemma, following[0].tense), ("ал", "PastDefinite"))
         self.assertCountEqual(fields(following), fields(isolated))
+
+    def test_ranking_preserves_word_scores(self):
+        a = Analyzer()
+        isolated = a.analyze("мен")
+        _, conjunction, _ = a.analyze_tokens(["күн", "мен", "түн"])
+        self.assertEqual(conjunction[0].pos, "Conjunction")
+        self.assertLess(conjunction[0].score, isolated[0].score)
+        self.assertCountEqual(fields(conjunction), fields(isolated))
+        date = a.analyze_tokens(["2007", "жылы", "мен", "мектепке", "бардым"])
+        self.assertEqual((date[1][0].lemma, date[2][0].pos), ("жыл", "Pronoun"))
+
+    def test_request_keeps_both_readings_of_keshe(self):
+        a = Analyzer()
+        yesterday = a.analyze("кеше")
+        self.assertEqual(yesterday[0].pos, "Adverb")
+        request = a.analyze_tokens(["Кеше", "гөр"])[0]
+        self.assertEqual((request[0].lemma, request[0].verb_form), ("кеш", "Converb"))
+        self.assertCountEqual(fields(request), fields(yesterday))
 
     def test_boundaries_and_participles(self):
         analyzer = Analyzer.full()

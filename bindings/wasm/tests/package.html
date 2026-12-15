@@ -12,6 +12,11 @@ if (analyzer.analyze('тілші')[0]?.lemma !== 'тілші' || small.analyze('
     throw new Error('Unexpected packaged dictionary');
 }
 small.free();
+const [, conjunction] = analyzer.analyzeTokens(['күн', 'мен', 'түн']);
+const [pronoun] = analyzer.analyze('мен');
+if (conjunction[0].pos !== 'Conjunction' || !(conjunction[0].score < pronoun.score)) {
+    throw new Error('Unexpected contextual ranking');
+}
 const [, readings] = analyzer.analyzeTokens(['жазып', 'алды']);
 document.querySelector('#result').textContent = [readings[0].lemma, readings[0].tense].join(' ');
 analyzer.free();
