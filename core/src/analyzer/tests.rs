@@ -457,7 +457,7 @@ fn verb_causative_negative() {
     let r = first_verb("барғызбады");
     assert_eq!(r.lemma, "бар");
     assert_eq!(r.features.voice, Some(Voice::Causative));
-    assert_eq!(r.features.negation, true);
+    assert!(r.features.negation);
     assert_eq!(r.features.tense, Some(Tense::PastDefinite));
 }
 
@@ -500,7 +500,7 @@ fn verb_past_negative_1sg() {
     let r = first_verb("бармадым");
     assert_eq!(r.lemma, "бар");
     assert_eq!(r.features.tense, Some(Tense::PastDefinite));
-    assert_eq!(r.features.negation, true);
+    assert!(r.features.negation);
     assert_eq!(r.features.person, Some(Person::First));
 }
 
