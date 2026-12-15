@@ -32,13 +32,16 @@ test('context promotes an existing reading and keeps token positions', (t) => {
     }
 });
 
-test('the constructor keeps the small dictionary and full() loads the full one', (t) => {
-    const small = new Analyzer();
+test('the default dictionary matches full() and small() keeps the former vocabulary', (t) => {
+    const analyzer = new Analyzer();
+    const small = Analyzer.small();
     const full = Analyzer.full();
-    t.after(() => { small.free(); full.free(); });
+    t.after(() => { analyzer.free(); small.free(); full.free(); });
     const noun = r => r.lemma === 'сарапшы' && r.pos === 'Noun';
     assert.equal(small.analyzeTokens(['сарапшы'])[0].some(noun), false);
     assert.equal(full.analyzeTokens(['сарапшы'])[0].some(noun), true);
+    assert.deepEqual(analyzer.analyze('сарапшы'), full.analyze('сарапшы'));
+    assert.equal(analyzer.analyze('кеше')[0].pos, 'Adverb');
 });
 
 test('analyzeTokens rejects invalid input without losing the analyzer', (t) => {

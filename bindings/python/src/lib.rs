@@ -89,7 +89,7 @@ impl MorphResult {
     }
 }
 
-/// Python wrapper for the Analyzer.
+/// Analyze Kazakh words with the full packaged dictionary by default.
 #[pyclass]
 struct Analyzer {
     inner: kaz_morph_core::Analyzer,
@@ -109,6 +109,14 @@ impl Analyzer {
     fn full() -> Self {
         Self {
             inner: kaz_morph_core::Analyzer::full(),
+        }
+    }
+
+    /// Select the small dictionary used by the 0.2 constructor.
+    #[staticmethod]
+    fn small() -> Self {
+        Self {
+            inner: kaz_morph_core::Analyzer::small(),
         }
     }
 

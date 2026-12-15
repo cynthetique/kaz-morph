@@ -2,7 +2,7 @@ use kaz_morph::{lexicon::Lexicon, Analyzer, Pos};
 
 #[test]
 fn packaged_function_words_keep_homonyms() {
-    for analyzer in [Analyzer::new(), Analyzer::full()] {
+    for analyzer in [Analyzer::small(), Analyzer::full()] {
         assert_eq!(analyzer.analyze("және")[0].pos, Pos::Conjunction);
         assert_eq!(analyzer.analyze("үшін")[0].pos, Pos::Postposition);
         let men = analyzer.analyze("мен");

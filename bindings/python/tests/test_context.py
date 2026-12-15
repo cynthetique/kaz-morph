@@ -54,10 +54,15 @@ class ContextTests(unittest.TestCase):
         self.assertEqual(punctuation, [])
         self.assertIsNone(analyzer.analyze("үшін")[0].derivation)
 
-    def test_full_lexicon_and_contextual_order(self):
-        analyzer = Analyzer.full()
-        self.assertEqual(Analyzer().analyze("тілші"), [])
+    def test_dictionary_selection(self):
+        analyzer = Analyzer()
+        self.assertEqual(Analyzer.small().analyze("тілші"), [])
         self.assertEqual(analyzer.analyze("тілші")[0].lemma, "тілші")
+        self.assertEqual(fields(analyzer.analyze("тілші")), fields(Analyzer.full().analyze("тілші")))
+        self.assertEqual(analyzer.analyze("кеше")[0].pos, "Adverb")
+
+    def test_contextual_order(self):
+        analyzer = Analyzer()
         isolated = analyzer.analyze("алды")
         self.assertEqual(isolated[0].pos, "Noun")
         left, following, punctuation = analyzer.analyze_tokens(("жазып", "алды", "."))

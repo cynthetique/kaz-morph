@@ -19,6 +19,31 @@ fn assert_promoted(
 }
 
 #[test]
+fn yesterday_and_the_request_to_forgive_have_different_readings() {
+    let a = Analyzer::new();
+    assert_eq!(a.analyze("кеше")[0].pos, Pos::Adverb);
+    for pair in [["Кеше", "гөр"], ["кеше", "ГӨР"]] {
+        assert_promoted(&a, &pair, 0, |r| {
+            r.lemma == "кеш" && r.features.verb_form == Some(VerbForm::Converb)
+        });
+    }
+    let words = ["өзің", "кеше", "гөр"];
+    assert_promoted(&a, &words, 1, |r| {
+        r.features.verb_form == Some(VerbForm::Converb)
+    });
+    for right in ["көрдім", "көр", ".", "xyz"] {
+        assert_eq!(a.analyze_tokens(&["кеше", right])[0], a.analyze("кеше"));
+    }
+    let separated = a.analyze_tokens(&["кеше", ",", "гөр"]);
+    assert_eq!(separated[0], a.analyze("кеше"));
+    let small = Analyzer::small();
+    assert_eq!(
+        small.analyze_tokens(&["кеше", "гөр"])[0],
+        small.analyze("кеше")
+    );
+}
+
+#[test]
 fn a_matching_case_selects_the_postposition() {
     let a = Analyzer::full();
     for pair in [

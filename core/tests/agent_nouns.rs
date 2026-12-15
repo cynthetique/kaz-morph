@@ -26,7 +26,7 @@ fn keeps_the_derived_lemma_through_noun_inflection() {
             Some(P1Pl),
         ),
     ];
-    for analyzer in [Analyzer::new(), Analyzer::full()] {
+    for analyzer in [Analyzer::small(), Analyzer::full()] {
         for (word, case, number, possession) in cases {
             let expected = Features {
                 case,

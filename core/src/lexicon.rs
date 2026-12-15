@@ -26,11 +26,7 @@ pub struct LexEntry {
     pub pos: Pos,
 }
 
-/// In-memory lexicon of Kazakh root words.
-///
-/// Currently backed by a `HashMap` for simplicity.
-/// Will be replaced by an FST (finite state transducer)
-/// when we scale to 20k+ entries from Apertium-kaz.
+/// In-memory lexicon of Kazakh stems and their possible parts of speech.
 #[derive(Debug, Clone)]
 pub struct Lexicon {
     entries: HashMap<String, Vec<LexEntry>>,
@@ -90,7 +86,7 @@ impl Lexicon {
             .chain(fallback)
     }
 
-    pub(crate) fn include_full_verb_inventory(&mut self) {
+    fn include_full_verb_inventory(&mut self) {
         for (lemma, class) in &PACKAGED_VERBS.classes {
             if class.has_lexical_stem && !self.has_verb(lemma) {
                 self.insert(lemma, Pos::Verb);
@@ -117,10 +113,14 @@ impl Lexicon {
         self.entries.is_empty()
     }
 
-    /// Build a small lexicon for testing.
-    ///
-    /// Covers enough roots to validate noun analysis
-    /// in Phase 1: cases, plural, possessive, mutations.
+    pub(crate) fn full() -> Self {
+        let mut lexicon = Self::from_tsv(include_str!("../data/lexicon.tsv"));
+        lexicon.add_supplement();
+        lexicon.include_full_verb_inventory();
+        lexicon
+    }
+
+    /// Build the small dictionary used by `Analyzer::small()`.
     pub fn built_in() -> Self {
         let mut lex = Self::new();
 
@@ -195,7 +195,7 @@ impl Lexicon {
             lex.insert(stem, Pos::Verb);
         }
 
-        // Adjectives gang
+        // Adjectives
         let adjectives = [
             "үлкен", // большой
             "кіші",  // маленький
@@ -213,35 +213,28 @@ impl Lexicon {
             "баяу",   // медленно
             "жылдам", // быстро
             "ерте",   // рано
-            "кеш",    // поздно
             "бүгін",  // сегодня
-            "кеше",   // вчера
             "ертең",  // завтра
         ];
         for stem in adverbs {
             lex.insert(stem, Pos::Adverb);
         }
 
-        // -- Pronouns
-        let pronouns = [
-            "мен",   // я
-            "сен",   // ты
-            "ол",    // он/она
-            "біз",   // мы
-            "сіз",   // Вы
-            "олар",  // они
-        ];
-        for stem in pronouns {
-            lex.insert(stem, Pos::Pronoun);
-        }
-
         lex.add_supplement();
         lex
     }
 
-    pub(crate) fn add_supplement(&mut self) {
+    fn add_supplement(&mut self) {
         self.verb_stems = Cow::Borrowed(&PACKAGED_VERBS);
         for (lemma, pos) in [
+            ("кеш", Pos::Adverb),
+            ("кеше", Pos::Adverb),
+            ("мен", Pos::Pronoun),
+            ("сен", Pos::Pronoun),
+            ("ол", Pos::Pronoun),
+            ("біз", Pos::Pronoun),
+            ("сіз", Pos::Pronoun),
+            ("олар", Pos::Pronoun),
             ("де", Pos::Verb),
             ("оп", Pos::Verb),
             ("өп", Pos::Verb),
@@ -329,6 +322,19 @@ impl Default for Lexicon {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn full_dictionary_includes_every_small_dictionary_entry() {
+        let full = Lexicon::full();
+        for (stem, entries) in Lexicon::built_in().entries {
+            for entry in entries {
+                assert!(
+                    full.lookup(&stem).is_some_and(|es| es.contains(&entry)),
+                    "{entry:?}"
+                );
+            }
+        }
+    }
 
     #[test]
     fn lookup_existing() {

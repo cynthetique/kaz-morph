@@ -15,47 +15,51 @@ mod suffixes;
 use crate::irregular;
 use crate::lexicon::Lexicon;
 use crate::types::*;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 static IRREGULAR_FORMS: LazyLock<Vec<irregular::IrregularForm>> =
     LazyLock::new(irregular::irregular_forms);
 
+static SMALL_LEXICON: LazyLock<Lexicon> = LazyLock::new(Lexicon::built_in);
+static FULL_LEXICON: LazyLock<Lexicon> = LazyLock::new(Lexicon::full);
+
+/// A Kazakh morphological analyzer. Packaged dictionaries are loaded once and shared.
 pub struct Analyzer {
-    lexicon: Lexicon,
+    lexicon: Cow<'static, Lexicon>,
     function_word_score: f32,
 }
 
 impl Analyzer {
+    /// Use the full packaged dictionary.
     pub fn new() -> Self {
-        Self::packaged(Lexicon::built_in())
+        Self::full()
     }
 
+    /// Use the small dictionary that was the default in 0.2.
+    pub fn small() -> Self {
+        Self::packaged(&SMALL_LEXICON)
+    }
+
+    /// Use the full packaged dictionary, equivalent to [`Self::new`].
+    pub fn full() -> Self {
+        Self::packaged(&FULL_LEXICON)
+    }
+
+    /// Use the supplied lexicon independently of the packaged dictionaries.
     pub fn with_lexicon(lexicon: Lexicon) -> Self {
         Self {
-            lexicon,
+            lexicon: Cow::Owned(lexicon),
             function_word_score: 1.0,
         }
     }
 
-    fn packaged(lexicon: Lexicon) -> Self {
+    fn packaged(lexicon: &'static Lexicon) -> Self {
         // мен can be a pronoun; себебі can be a possessive noun.
         Self {
-            lexicon,
+            lexicon: Cow::Borrowed(lexicon),
             function_word_score: 0.4,
         }
-    }
-
-    pub fn full() -> Self {
-        let data = include_str!("../../data/lexicon.tsv");
-        let mut lexicon = Lexicon::from_tsv(data);
-
-        for stem in ["мен", "сен", "ол", "біз", "сіз", "олар"] {
-            lexicon.insert(stem, Pos::Pronoun);
-        }
-
-        lexicon.add_supplement();
-        lexicon.include_full_verb_inventory();
-        Self::packaged(lexicon)
     }
 
     pub fn analyze(&self, word: &str) -> Vec<MorphAnalysis> {

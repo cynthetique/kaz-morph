@@ -92,6 +92,7 @@ pub struct Analyzer {
 
 #[wasm_bindgen]
 impl Analyzer {
+    /// Build an analyzer with the full dictionary.
     #[wasm_bindgen(constructor)]
     pub fn new() -> Self {
         Self {
@@ -103,6 +104,13 @@ impl Analyzer {
     pub fn full() -> Self {
         Self {
             inner: kaz_morph_core::Analyzer::full(),
+        }
+    }
+
+    /// Select the small dictionary used by the 0.2 constructor.
+    pub fn small() -> Self {
+        Self {
+            inner: kaz_morph_core::Analyzer::small(),
         }
     }
 

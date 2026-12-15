@@ -107,7 +107,7 @@ fn attested_contractions_require_a_lexical_verb() {
 
 #[test]
 fn qap_preserves_four_distinct_readings() {
-    for a in [Analyzer::new(), Analyzer::full()] {
+    for a in [Analyzer::small(), Analyzer::full()] {
         let readings = a.analyze("Қап");
         assert_eq!(readings.len(), 4, "{readings:?}");
         for (lemma, pos, features) in [
