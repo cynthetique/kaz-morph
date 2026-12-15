@@ -5,7 +5,7 @@ use kaz_morph::{Analyzer, Case, Number, Pos, Possession};
 fn demonstratives_restore_their_lemma_and_case() {
     use Case::*;
     use Number::Plural;
-    for a in [Analyzer::new(), Analyzer::full()] {
+    for a in [Analyzer::small(), Analyzer::full()] {
         for (word, lemma, number, case) in [
             ("БҰЛ", "бұл", None, None),
             ("бұ", "бұл", None, None),
@@ -84,7 +84,7 @@ fn demonstratives_require_a_licensed_stem_and_ending() {
 fn interrogatives_and_reflexives_decline() {
     use Case::*;
     use Possession::*;
-    for a in [Analyzer::new(), Analyzer::full()] {
+    for a in [Analyzer::small(), Analyzer::full()] {
         for (word, lemma, case, poss, number) in [
             ("кімнің", "кім", Some(Genitive), None, None),
             ("кімге", "кім", Some(Dative), None, None),

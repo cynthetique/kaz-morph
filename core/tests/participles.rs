@@ -58,7 +58,7 @@ fn habitual_marker_follows_the_vowel_converb() {
 #[test]
 fn substantivized_participles_take_the_nominal_endings_in_order() {
     use Case::{Ablative, Accusative, Dative, Genitive, Instrumental, Locative};
-    for a in [Analyzer::new(), Analyzer::full()] {
+    for a in [Analyzer::small(), Analyzer::full()] {
         for (base, kind) in [
             ("келетін", VerbForm::HabitualParticiple),
             ("келген", VerbForm::PastParticiple),

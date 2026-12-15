@@ -1,11 +1,30 @@
 use super::*;
 
 fn analyzer() -> Analyzer {
-    Analyzer::new()
+    Analyzer::small()
 }
 
 fn full_analyzer() -> Analyzer {
     Analyzer::full()
+}
+
+#[test]
+fn default_analyzers_share_the_full_dictionary() {
+    let a = Analyzer::new();
+    let full = Analyzer::full();
+    let default = Analyzer::default();
+    assert!(std::ptr::eq(a.lexicon.as_ref(), full.lexicon.as_ref()));
+    assert!(std::ptr::eq(a.lexicon.as_ref(), default.lexicon.as_ref()));
+    assert_eq!(a.analyze("тілші")[0].lemma, "тілші");
+    assert!(Analyzer::small().analyze("тілші").is_empty());
+    assert_eq!(a.analyze("кеше")[0].pos, Pos::Adverb);
+    let house = a.analyze("үйім");
+    assert!(house
+        .iter()
+        .any(|r| r.lemma == "үйім" && r.pos == Pos::Noun));
+    assert!(house
+        .iter()
+        .any(|r| r.lemma == "үй" && r.features.possession == Some(Possession::P1Sg)));
 }
 
 fn first_noun(word: &str) -> MorphAnalysis {
@@ -54,7 +73,7 @@ fn bare_noun() {
 
 #[test]
 fn zhau_keeps_noun_and_verb_readings() {
-    for analyzer in [Analyzer::new(), Analyzer::full()] {
+    for analyzer in [Analyzer::small(), Analyzer::full()] {
         for (word, case, tense) in [
             ("жау", None, None),
             ("жауды", Some(Case::Accusative), Some(Tense::PastDefinite)),
@@ -438,7 +457,7 @@ fn verb_causative_negative() {
     let r = first_verb("барғызбады");
     assert_eq!(r.lemma, "бар");
     assert_eq!(r.features.voice, Some(Voice::Causative));
-    assert_eq!(r.features.negation, true);
+    assert!(r.features.negation);
     assert_eq!(r.features.tense, Some(Tense::PastDefinite));
 }
 
@@ -481,7 +500,7 @@ fn verb_past_negative_1sg() {
     let r = first_verb("бармадым");
     assert_eq!(r.lemma, "бар");
     assert_eq!(r.features.tense, Some(Tense::PastDefinite));
-    assert_eq!(r.features.negation, true);
+    assert!(r.features.negation);
     assert_eq!(r.features.person, Some(Person::First));
 }
 

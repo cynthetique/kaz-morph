@@ -24,7 +24,14 @@ I guess without structural understanding of words, every downstream tool for Kaz
 
 Existing tools either need a full FST toolchain (Apertium) or are unmaintained research code (KazNLP). kaz-morph is a library you actually install and use.
 
-## Quick Start
+## Quick start
+
+The default analyzer in 0.3 uses the full dictionary. The first instance loads it
+from the package. Later instances in the same process or WASM module share it.
+Use `Analyzer::small()` in Rust or `Analyzer.small()` in Python and JavaScript for
+the previous, smaller vocabulary. The explicit `full()` constructor still works.
+
+### Rust
 
 ```sh
 cargo add kaz-morph
@@ -33,31 +40,58 @@ cargo add kaz-morph
 ```rust
 use kaz_morph::Analyzer;
 
-let analyzer = Analyzer::full();
+let analyzer = Analyzer::new();
 let results = analyzer.analyze("мұғалімдерімізге");
-// will return: lemma: "мұғалім", pos: Noun, number: Plural, possession: P1Pl, case: Dative
+assert_eq!(results[0].lemma, "мұғалім");
+
+let sentence = analyzer.analyze_tokens(&["2007", "жылы", "мен", "мектепке", "бардым"]);
+assert_eq!(sentence[1][0].lemma, "жыл");
 ```
+
+### Reading the results
+
+`analyze` returns the possible readings of one word, or an empty list for an
+unknown word. For a sentence, pass one token per element to `analyze_tokens`
+(`analyzeTokens` in JavaScript). Keep punctuation in separate elements.
+Each input token gets a list, including punctuation and unknown words.
+
+The first reading is preferred. In `күн мен түн`, the conjunction reading
+of `мен` moves ahead of the pronoun. The word-level `score` stays with each
+reading, so sorting by score again would undo the contextual choice.
+
+| Word | What to look for |
+|---|---|
+| `жұмыссыздықтың` | Lemma `жұмыссыздық`, genitive case, and the steps `жұмыс + сыз + дық` |
+| `жаздырылды` | A passive reading of `жаздыр` and a causative followed by a passive reading of `жаз` |
+| `сүтті` | Both the adjective and the accusative of `сүт` |
+
+Use `derivation_steps()` and `features.voices()` in Rust, or the `derivation_steps`
+and `voices` arrays in Python and JavaScript. Both sequences start at the root.
+The `derivation` and `voice` fields give the outermost step.
 
 ## Features
 
-- **Nouns**: 7 cases, plural, 6 possessive forms, consonant mutations (п->б, к->г, қ->ғ)
-- **Verbs**: 7 tense labels, conditional mood, negation, 4 voices (passive, causative, reflexive, collective), person/number
-- **Adjectives**: bare and substantivized with full noun morphology
-- **Adverbs**: lexicon lookup
-- **Pronouns**: irregular declension table (мен->маған, сен->саған, ол->оған)
-- **Phonology**: vowel harmony and consonant harmony validation
-- **Lexicon**: 22,698 lemma and part-of-speech pairs from Apertium-kaz, including conjunctions and postpositions
+- Noun cases, plural and possessive endings, including alternations such as `кітап → кітабы`
+- Verb tense, mood, person, number, negation and voice chains
+- Participles, converbs and verbal nouns, including `келетін` and `келудің`
+- Substantivized adjectives, pronouns and cardinal numerals
+- Derivations with `-шы/-ші`, `-лы/-лі`, `-сыз/-сіз`, `-лық/-лік` and their variants
+- Dictionary lookup for adverbs, conjunctions and postpositions, with 22,698 stem and part-of-speech entries from Apertium-kaz
 
 The definite past and conditional share short personal endings. For example, `бардыңыз` and `барсаңыз` both carry polite second-person singular agreement. The first has `tense = PastDefinite` and the second has `mood = Conditional`. The zero ending in `барды` and `барса` leaves person and number unspecified in the API.
 
-## Performance
+## Accuracy and performance
 
-| Benchmark | Time |
-|---|---|
-| Single word | ~1 µs |
-| Full chain (мектептерімізде) | ~1.6 µs |
-| Batch 10 words | ~14 µs |
-| 10,000 words | ~16 ms |
+On the [UD Kazakh-KTB test split](https://github.com/UniversalDependencies/UD_Kazakh-KTB/blob/c850e5334a50befaf35a0907df766c4de89f68a1/kk_ktb-ud-test.conllu),
+the full analyzer matched the annotated lemma and part of speech on **5,264 of
+6,736 tokens (78.15%)** in the first reading and **5,886 (87.38%)** anywhere
+in the list. This evaluation uses tokenized sentences and counts single Cyrillic
+words with a reference lemma and a supported part of speech. We used this
+corpus during development.
+
+On one Apple Silicon Mac, the optimized Rust core processed the same sentences
+in about 1.8 µs per token after warm-up. The first full analyzer took about
+5 ms to construct. Run `cargo bench -p kaz-morph` for local microbenchmarks.
 
 ## Python
 
@@ -70,13 +104,16 @@ python -m pip install kaz-morph
 ```python
 from kaz_morph import Analyzer
 
-a = Analyzer.full()
+a = Analyzer()
 results = a.analyze("жаным")
 print(results[0].lemma)       # жан
 print(results[0].possession)  # P1Sg
+
+word = a.analyze("жұмыссыздықтың")[0]
+print([step.suffix for step in word.derivation_steps])  # ['сыз', 'дық']
 ```
 
-## WASM (Browser)
+## JavaScript and WebAssembly
 
 Install the JavaScript package from [npm](https://www.npmjs.com/package/kaz-morph-wasm).
 
@@ -84,38 +121,57 @@ Install the JavaScript package from [npm](https://www.npmjs.com/package/kaz-morp
 npm install kaz-morph-wasm
 ```
 
+### Node.js
+
 ```javascript
-import init, { Analyzer } from 'kaz-morph-wasm';
+import { Analyzer } from 'kaz-morph-wasm';
+
+const analyzer = new Analyzer();
+const [, readings] = analyzer.analyzeTokens(['жазып', 'алды']);
+console.log(readings[0].lemma); // ал
+analyzer.free();
+```
+
+### Browser
+
+Use a bundler that resolves npm imports and serves the accompanying WASM file.
+
+```javascript
+import init, { Analyzer } from 'kaz-morph-wasm/web';
 
 await init();
 const analyzer = new Analyzer();
-const results = analyzer.analyze("бармадым");
-// --> lemma: "бар", tense: "PastDefinite", negation: true, person: "First"
+const [word] = analyzer.analyze('бармадым');
+console.log(word.lemma, word.tense, word.negation); // бар PastDefinite true
+analyzer.free();
 ```
 
 ## CLI
 
-```bash
-$ cargo run -p kaz-morph-cli -- мектептерімізде жаным барды
+Run from the repository root. Add `--tokens` for one tokenized sentence.
 
-мектептерімізде
-  1. lemma: мектеп  pos: Noun
-     number: Plural  possession: P1Pl  case: Locative
-
-жаным
-  1. lemma: жан  pos: Noun
-     possession: P1Sg
-
-барды
-  1. lemma: бар  pos: Verb
-     tense: PastDefinite
+```sh
+cargo run -p kaz-morph-cli -- мектептерімізде жаным барды
+cargo run -p kaz-morph-cli -- --tokens күн мен түн
 ```
+
+## Upgrading to 0.3
+
+The larger default dictionary can add readings or change their order. Call
+`small()` to retain the previous dictionary. Python requires 3.10 or later.
+The Rust library requires Rust 1.85 or later.
+
+For Rust struct literals, include `MorphAnalysis::derivation` and use
+`..Features::default()` for unspecified features. A single derivation step
+has `parent: None`. Exhaustive matches on `VerbForm` should handle
+`HabitualParticiple` and `VerbalNoun`.
 
 ## Architecture
 
 ```
 kaz-morph/
 ├── core/              # Rust library
+│   ├── data/          # Packaged stems and verb classes
 │   └── src/
 │       ├── analyzer/  # Noun, verb, adjective analysis
 │       ├── phonology  # Vowel/consonant harmony
@@ -126,7 +182,7 @@ kaz-morph/
 ├── bindings/
 │   ├── python/        # PyO3 bindings
 │   └── wasm/          # wasm-bindgen bindings
-└── data/              # Lexicon data
+└── scripts/           # Lexicon import and npm packaging
 ```
 
 ## Academic References
@@ -140,4 +196,6 @@ Based on research from:
 
 ## License
 
-MIT
+The code is licensed under [MIT](https://github.com/cynthetique/kaz-morph/blob/main/LICENSE).
+The packaged dictionary includes data from [Apertium-kaz](https://github.com/cynthetique/kaz-morph/blob/main/core/data/SOURCES.md).
+The packages include [the upstream license text](https://github.com/cynthetique/kaz-morph/blob/main/core/data/COPYING.apertium).

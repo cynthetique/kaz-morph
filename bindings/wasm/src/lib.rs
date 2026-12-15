@@ -9,6 +9,8 @@ export interface DerivationStep { base: string; suffix: string; }
 export interface MorphResult {
     lemma: string;
     pos: string;
+    /** Word-level ranking weight before contextual reordering. */
+    score: number;
     case: string | undefined;
     number: string | undefined;
     possession: string | undefined;
@@ -30,6 +32,7 @@ export interface MorphResult {
 struct MorphResult {
     lemma: String,
     pos: String,
+    score: f32,
     case: Option<String>,
     number: Option<String>,
     possession: Option<String>,
@@ -67,6 +70,7 @@ fn word_results(readings: Vec<MorphAnalysis>) -> Vec<MorphResult> {
             derivation_steps: r.derivation_steps().map(Derivation::from).collect(),
             lemma: r.lemma,
             pos: format!("{:?}", r.pos),
+            score: r.score,
             case: r.features.case.map(|c| format!("{c:?}")),
             number: r.features.number.map(|n| format!("{n:?}")),
             possession: r.features.possession.map(|p| format!("{p:?}")),
@@ -92,6 +96,7 @@ pub struct Analyzer {
 
 #[wasm_bindgen]
 impl Analyzer {
+    /// Build an analyzer with the full dictionary.
     #[wasm_bindgen(constructor)]
     pub fn new() -> Self {
         Self {
@@ -103,6 +108,13 @@ impl Analyzer {
     pub fn full() -> Self {
         Self {
             inner: kaz_morph_core::Analyzer::full(),
+        }
+    }
+
+    /// Select the small dictionary used by the 0.2 constructor.
+    pub fn small() -> Self {
+        Self {
+            inner: kaz_morph_core::Analyzer::small(),
         }
     }
 

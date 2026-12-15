@@ -52,7 +52,7 @@ fn past_and_conditional_take_the_same_overt_agreement() {
             Some(Plural),
         ),
     ];
-    for analyzer in [Analyzer::new(), Analyzer::full()] {
+    for analyzer in [Analyzer::small(), Analyzer::full()] {
         for (lemma, past, conditional, person, number) in cases {
             for (word, tense, mood) in [
                 (past, Some(Tense::PastDefinite), None),

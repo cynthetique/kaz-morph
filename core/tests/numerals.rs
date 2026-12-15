@@ -27,7 +27,7 @@ fn cardinals_have_lexical_and_case_readings() {
         ("жүз", "жүзге", Dative),
         ("мың", "мыңның", Genitive),
     ];
-    for a in [Analyzer::new(), Analyzer::full()] {
+    for a in [Analyzer::small(), Analyzer::full()] {
         for (lemma, word, case) in words {
             assert!(
                 a.analyze(lemma)

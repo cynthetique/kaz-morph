@@ -5,8 +5,20 @@ import { Analyzer } from 'kaz-morph-wasm';
 import init, { Analyzer as WebAnalyzer } from 'kaz-morph-wasm/web';
 
 function checkAnalyzer(AnalyzerClass) {
-    const analyzer = AnalyzerClass.full();
+    const analyzer = new AnalyzerClass();
     try {
+        const isolated = analyzer.analyze('мен');
+        const [, conjunction] = analyzer.analyzeTokens(['күн', 'мен', 'түн']);
+        assert.equal(conjunction[0].pos, 'Conjunction');
+        assert.ok(conjunction[0].score < isolated[0].score);
+        assert.deepEqual(conjunction[0], isolated.find(r => r.pos === 'Conjunction'));
+        const date = analyzer.analyzeTokens(['2007', 'жылы', 'мен', 'мектепке', 'бардым']);
+        assert.equal(date[1][0].lemma, 'жыл');
+        assert.equal(date[2][0].pos, 'Pronoun');
+        const [request] = analyzer.analyzeTokens(['Кеше', 'гөр']);
+        assert.equal(analyzer.analyze('кеше')[0].pos, 'Adverb');
+        assert.deepEqual([request[0].lemma, request[0].verb_form], ['кеш', 'Converb']);
+
         const [, readings, punctuation] = analyzer.analyzeTokens(['жазып', 'алды', '.']);
         assert.equal(readings[0].lemma, 'ал');
         assert.equal(readings[0].tense, 'PastDefinite');

@@ -33,7 +33,7 @@ fn positive_and_negative_personal_endings() {
         ("барасыздар", "білмейсіздер", SecondFormal, Some(Plural)),
         ("барады", "білмейді", Third, None),
     ];
-    for analyzer in [Analyzer::new(), Analyzer::full()] {
+    for analyzer in [Analyzer::small(), Analyzer::full()] {
         for (positive, negative, person, number) in cases {
             let mut expected = present(person, number);
             assert_reading(&analyzer, positive, "бар", &expected);

@@ -17,6 +17,7 @@ impl Analyzer {
     pub fn analyze_tokens(&self, tokens: &[&str]) -> Vec<Vec<MorphAnalysis>> {
         let mut sentence: Vec<_> = tokens.iter().map(|word| self.analyze(word)).collect();
         for i in 1..sentence.len() {
+            prefer_request_converb(&mut sentence[i - 1], tokens[i]);
             let readings = &sentence[i];
             if readings.len() < 2 {
                 continue;
@@ -55,6 +56,19 @@ impl Analyzer {
             }
         }
         sentence
+    }
+}
+
+// In кеше гөр ("please forgive"), кеше is a converb of кеш.
+fn prefer_request_converb(left: &mut [MorphAnalysis], next: &str) {
+    if left.len() < 2 || left[0].pos != Pos::Adverb || next.to_lowercase() != "гөр" {
+        return;
+    }
+    if let Some(index) = left
+        .iter()
+        .position(|r| r.features.verb_form == Some(VerbForm::Converb))
+    {
+        left[..=index].rotate_right(1);
     }
 }
 

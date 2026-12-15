@@ -61,7 +61,7 @@ fn case_follows_possessive_agreement() {
 
 #[test]
 fn competing_postpositions_keep_their_rank() {
-    for a in [Analyzer::new(), Analyzer::full()] {
+    for a in [Analyzer::small(), Analyzer::full()] {
         for word in ["үшін", "Үшін"] {
             let readings = a.analyze(word);
             assert_eq!(
@@ -193,7 +193,7 @@ fn restores_the_noun_at_the_possessive_boundary() {
 
 #[test]
 fn ordinary_noun_cases_work_with_the_small_and_custom_lexicons() {
-    let small = Analyzer::new();
+    let small = Analyzer::small();
     for (word, lemma, case, person) in [
         ("әкеме", "әке", Case::Dative, Possession::P1Sg),
         ("кітабын", "кітап", Case::Accusative, Possession::P3Sg),

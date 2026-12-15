@@ -123,6 +123,7 @@ pub struct MorphAnalysis {
     pub features: Features,
     /// The last word-forming step of a derived lemma.
     pub derivation: Option<Derivation>,
+    /// Word-level ranking weight. Context may promote a lower-scored reading.
     pub score: f32,
 }
 
